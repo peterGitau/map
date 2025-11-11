@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Nairobi — Safe Havens</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html,body{height:100%;margin:0;font-family:Inter, Arial, sans-serif}
+    .topbar{
+      display:flex;gap:12px;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid #e6e6e6;box-sizing:border-box;
+    }
+    .left { display:flex; gap:12px; align-items:center; width:60%; }
+    .right { margin-left:auto; display:flex; gap:10px; align-items:center; }
+    .map-wrap { height: calc(100vh - 72px); }
+    #map { height:100%; width:100% }
+    .btn { padding:8px 10px;border-radius:6px;border:0;cursor:pointer;background:#1976d2;color:#fff }
+    .select { padding:8px;border-radius:6px;border:1px solid #ccc }
+    .coords { font-weight:600;font-size:13px }
+    .legend { padding:8px 10px;background:rgba(255,255,255,0.95);border:1px solid #ddd }
+    .legend .row { display:flex; align-items:center; gap:8px; margin:6px 0; }
+    .dot{width:14px;height:14px;border-radius:4px;display:inline-block}
+    .searchWrap { position:relative; width:100%; }
+    input#search {
+      width:100%; padding:10px 12px; border-radius:8px; border:1px solid #ccc; font-size:14px;
+    }
+    ul#results {
+      position:absolute; left:0; right:0; top:44px; max-height:220px; overflow:auto;
+      background:white; border:1px solid #ddd; border-radius:6px; padding:6px 0; margin:0; list-style:none; z-index:2000;
+    }
+    ul#results li { padding:8px 10px; cursor:pointer; border-bottom:1px solid #f2f2f2; }
+    ul#results li:hover { background:#f7f7f7; }
+    .cat-icon span { font-size:20px; display:block; transform:translateY(2px); }
+    .popup-actions { margin-top:8px; }
+    .small { font-size:13px; color:#555; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="left">
+      <div style="width:100%">
+        <strong>Nairobi — Safe Havens</strong><br>
+        <div style="font-size:13px;color:#444;margin-top:6px">Type a place name (e.g., "Kenyatta", "Sarit") or category (hospital, police, mall, church, mosque, military, hotel).</div>
+        <div style="margin-top:8px" class="searchWrap">
+          <input id="search" placeholder="Search safe havens by name or category — e.g. 'Kenyatta', 'police', 'Sarit'"/>
+          <ul id="results" style="display:none"></ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div>Map center: <span id="coords" class="coords">-1.286400, 36.817200</span></div>
+      <button id="fitBtn" class="btn">Fit All</button>
+      <button id="exportBtn" class="btn">Export GeoJSON</button>
+    </div>
+  </div>
+
+  <div class="map-wrap">
+    <div id="map"></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // center
+    const center = [-1.2864, 36.8172];
+    const map = L.map('map', {preferCanvas:true}).setView(center, 13);
+
+    // OSM tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap contributors' }).addTo(map);
+
+    // categories / layers
+    const layers = {
+      hospital: L.layerGroup().addTo(map),
+      police: L.layerGroup().addTo(map),
+      mall: L.layerGroup().addTo(map),
+      church: L.layerGroup().addTo(map),
+      mosque: L.layerGroup().addTo(map),
+      military: L.layerGroup().addTo(map),
+      hotel: L.layerGroup().addTo(map),
+      other: L.layerGroup().addTo(map)
+    };
+
+    const icons = {
+      hospital: label => L.divIcon({html:`<span title="${label}">🏥</span>`, className:'cat-icon', iconSize:[28,28]}),
+      police: label => L.divIcon({html:`<span title="${label}">👮</span>`, className:'cat-icon', iconSize:[28,28]}),
+      mall: label => L.divIcon({html:`<span title="${label}">🛍️</span>`, className:'cat-icon', iconSize:[28,28]}),
+      church: label => L.divIcon({html:`<span title="${label}">⛪</span>`, className:'cat-icon', iconSize:[28,28]}),
+      mosque: label => L.divIcon({html:`<span title="${label}">🕌</span>`, className:'cat-icon', iconSize:[28,28]}),
+      military: label => L.divIcon({html:`<span title="${label}">🪖</span>`, className:'cat-icon', iconSize:[28,28]}),
+      hotel: label => L.divIcon({html:`<span title="${label}">🏨</span>`, className:'cat-icon', iconSize:[28,28]}),
+      other: label => L.divIcon({html:`<span title="${label}">📌</span>`, className:'cat-icon', iconSize:[28,28]})
+    };
+
+    // --- PRELOADED DATA (major safe havens, curated) ---
+    // Each object: {category, label, lat, lng, source}
+    // NOTE: coordinates are taken from publicly-available sources (OSM / official sites / map indices).
+    const places = [
+      // HOSPITALS
+      {category:'hospital', label:'Kenyatta National Hospital', lat:-1.30054, lng:36.80695, source:'knh.or.ke'},
+      {category:'hospital', label:'The Nairobi Hospital', lat:-1.296115, lng:36.804718, source:'wikipedia'},
+      {category:'hospital', label:'Aga Khan University Hospital', lat:-1.262306, lng:36.823791, source:'aku.edu'},
+      {category:'hospital', label:"M.P. Shah Hospital", lat:-1.263268, lng:36.812076, source:'wikipedia'},
+      {category:'hospital', label:"Gertrude's Children's Hospital (clinic network)", lat:-1.300, lng:36.820, source:'gerties.org'},
+
+      // POLICE
+      {category:'police', label:'Nairobi Central Police Station', lat:-1.29090, lng:36.82260, source:'kenyatimes'},
+      {category:'police', label:'Westlands Police Station', lat:-1.27100, lng:36.80350, source:'localindex'},
+      {category:'police', label:'Kasarani Police Station', lat:-1.21790, lng:36.902, source:'localindex'},
+
+      // MALLS
+      {category:'mall', label:'Sarit Centre', lat:-1.25450, lng:36.79700, source:'localmaps'},
+      {category:'mall', label:'Westgate Shopping Mall', lat:-1.28110, lng:36.78660, source:'localmaps'},
+      {category:'mall', label:'The Junction Mall', lat:-1.25640, lng:36.79760, source:'localmaps'},
+      {category:'mall', label:'Yaya Centre', lat:-1.29220, lng:36.78980, source:'localmaps'},
+
+      // CHURCHES
+      {category:'church', label:'All Saints Cathedral (CBD)', lat:-1.28320, lng:36.82210, source:'localmaps'},
+      {category:'church', label:'Nairobi Chapel Westlands', lat:-1.27120, lng:36.79990, source:'churchsite'},
+      {category:'church', label:'PCEA ACK St. Andrew', lat:-1.29500, lng:36.81700, source:'churchsite'},
+
+      // MOSQUES
+      {category:'mosque', label:'Jamia Mosque (CBD)', lat:-1.28350, lng:36.82430, source:'localmaps'},
+      {category:'mosque', label:'Aga Khan Mosque', lat:-1.28600, lng:36.81300, source:'localmaps'},
+
+      // MILITARY / BARRACKS
+      {category:'military', label:'Langata Barracks', lat:-1.32750, lng:36.76200, source:'localindex'},
+      {category:'military', label:'Kasarani Garrison (sample)', lat:-1.21800, lng:36.90000, source:'localindex'},
+
+      // HOTELS
+      {category:'hotel', label:'Sankara Nairobi', lat:-1.27670, lng:36.81540, source:'hotel'},
+      {category:'hotel', label:'Villa Rosa Kempinski', lat:-1.2795, lng:36.8095, source:'hotel'},
+      {category:'hotel', label:'Sarova Stanley', lat:-1.28350, lng:36.82120, source:'hotel'},
+      {category:'hotel', label:'InterContinental Nairobi (Upper Hill example)', lat:-1.29500, lng:36.81300, source:'hotel'}
+    ];
+
+    // create markers and index for search
+    const markerIndex = []; // {marker, item}
+    places.forEach(p => {
+      const m = L.marker([p.lat, p.lng], { icon: icons[p.category](p.label), title:p.label, draggable:true });
+      // tooltip + popup
+      m.bindTooltip(p.label, {direction:'top'});
+      const popupHtml = `<div style="font-weight:700">${p.label}</div>
+        <div class="small">${p.category.charAt(0).toUpperCase()+p.category.slice(1)}</div>
+        <div class="small">Source: ${p.source || 'web'}</div>
+        <div class="popup-actions">
+          <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.lat + ',' + p.lng)}" target="_blank">Open in Google Maps</a>
+        </div>
+        <div style="margin-top:6px;font-size:12px;color:#666">Drag marker to adjust location.</div>`;
+      m.bindPopup(popupHtml);
+      m.item = p;
+      layers[p.category].addLayer(m);
+      markerIndex.push({marker:m, item:p});
+      // allow right-click removal
+      m.on('contextmenu', () => {
+        if (confirm('Delete this marker?')) layers[p.category].removeLayer(m);
+      });
+    });
+
+    // layer control
+    const overlays = {
+      "Hospitals": layers.hospital,
+      "Police Stations": layers.police,
+      "Malls / Hubs": layers.mall,
+      "Churches": layers.church,
+      "Mosques": layers.mosque,
+      "Military Barracks": layers.military,
+      "Hotels": layers.hotel,
+      "Other": layers.other
+    };
+    L.control.layers(null, overlays, {collapsed:false}).addTo(map);
+
+    // legend
+    const legend = L.control({position:'bottomright'});
+    legend.onAdd = () => {
+      const div = L.DomUtil.create('div','legend');
+      div.style.background='rgba(255,255,255,0.95)';
+      div.style.padding='8px 10px'; div.style.border='1px solid #ddd';
+      div.innerHTML = `<strong>Legend</strong>
+        <div style="margin-top:8px">
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#c62828"></div> Hospitals</div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#1e88e5"></div> Police</div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#6a1b9a"></div> Malls</div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#7cb342"></div> Churches</div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#ffb300"></div> Mosques</div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#8d6e63"></div> Military</div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#546e7a"></div> Hotels</div>
+        </div>`;
+      return div;
+    };
+    legend.addTo(map);
+
+    // fit all button
+    document.getElementById('fitBtn').addEventListener('click', () => {
+      const bounds = L.latLngBounds([center]);
+      markerIndex.forEach(mi => bounds.extend(mi.marker.getLatLng()));
+      map.fitBounds(bounds.pad(0.2));
+    });
+
+    // export GeoJSON
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const features = markerIndex.flatMap(mi => {
+        const ll = mi.marker.getLatLng();
+        return {
+          type:'Feature',
+          geometry:{type:'Point', coordinates:[ll.lng, ll.lat]},
+          properties:{category:mi.item.category, label:mi.item.label, source:mi.item.source}
+        };
+      });
+      const geojson = {type:'FeatureCollection', features};
+      const blob = new Blob([JSON.stringify(geojson, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'nairobi-safehavens-search.geojson'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    // coords display
+    function updateCoordsDisplay(){ const c = map.getCenter(); document.getElementById('coords').textContent = c.lat.toFixed(6)+', '+c.lng.toFixed(6); }
+    map.on('moveend', updateCoordsDisplay); updateCoordsDisplay();
+
+    // SEARCH: simple client-side search over markerIndex
+    const searchInput = document.getElementById('search');
+    const resultsEl = document.getElementById('results');
+
+    function showResults(items){
+      if(!items.length){ resultsEl.style.display='none'; resultsEl.innerHTML=''; return; }
+      resultsEl.style.display='block';
+      resultsEl.innerHTML = items.map((mi, idx) => `<li data-idx="${idx}"><strong>${mi.item.label}</strong> <span style="color:#666">(${mi.item.category})</span></li>`).join('');
+      // attach click handlers
+      Array.from(resultsEl.children).forEach(li => {
+        li.onclick = () => {
+          const mi = items[+li.dataset.idx];
+          map.setView([mi.item.lat, mi.item.lng], 17);
+          mi.marker.openPopup();
+          resultsEl.style.display='none';
+        };
+      });
+    }
+
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if(!q) return showResults([]);
+      // find matches by label or category
+      const matches = markerIndex.filter(mi => {
+        return mi.item.label.toLowerCase().includes(q) || mi.item.category.toLowerCase().includes(q);
+      }).slice(0,50); // cap results
+      showResults(matches);
+    });
+
+    // close results when clicking outside
+    document.addEventListener('click', (ev) => {
+      if(!ev.target.closest('.searchWrap')) resultsEl.style.display='none';
+    });
+
+  </script>
+</body>
+</html>
