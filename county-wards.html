@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Nairobi — Safe Havens</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html,body{height:100%;margin:0;font-family:Inter, Arial, sans-serif}
+    .topbar{
+      display:flex;gap:12px;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid #e6e6e6;box-sizing:border-box;
+    }
+    .left { display:flex; gap:12px; align-items:center; width:60%; }
+    .right { margin-left:auto; display:flex; gap:10px; align-items:center; }
+    .map-wrap { height: calc(100vh - 72px); }
+    #map { height:100%; width:100% }
+    .btn { padding:8px 10px;border-radius:6px;border:0;cursor:pointer;background:#1976d2;color:#fff }
+    .select { padding:8px;border-radius:6px;border:1px solid #ccc }
+    .coords { font-weight:600;font-size:13px }
+    .legend { padding:8px 10px;background:rgba(255,255,255,0.95);border:1px solid #ddd }
+    .legend .row { display:flex; align-items:center; gap:8px; margin:6px 0; }
+    .dot{width:14px;height:14px;border-radius:4px;display:inline-block}
+    .searchWrap { position:relative; width:100%; }
+    input#search {
+      width:100%; padding:10px 12px; border-radius:8px; border:1px solid #ccc; font-size:14px;
+    }
+    ul#results {
+      position:absolute; left:0; right:0; top:44px; max-height:220px; overflow:auto;
+      background:white; border:1px solid #ddd; border-radius:6px; padding:6px 0; margin:0; list-style:none; z-index:2000;
+    }
+    ul#results li { padding:8px 10px; cursor:pointer; border-bottom:1px solid #f2f2f2; }
+    ul#results li:hover { background:#f7f7f7; }
+    .cat-icon span { font-size:20px; display:block; transform:translateY(2px); }
+    .popup-actions { margin-top:8px; }
+    .small { font-size:13px; color:#555; }
+    .constituency-label { 
+      background: rgba(255,255,255,0.8); 
+      border: 1px solid #333; 
+      padding: 4px 8px; 
+      border-radius: 4px;
+      font-weight: bold;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .ward-label {
+      background: rgba(255,255,255,0.7);
+      border: 1px solid #666;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 10px;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="left">
+      <div style="width:100%">
+        <strong>Nairobi — Safe Havens</strong><br>
+        <div style="font-size:13px;color:#444;margin-top:6px">Type a place name (e.g., "Kenyatta", "Sarit") or category (hospital, police, mall, church, mosque, military, hotel).</div>
+        <div style="margin-top:8px" class="searchWrap">
+          <input id="search" placeholder="Search safe havens by name or category — e.g. 'Kenyatta', 'police', 'Sarit'"/>
+          <ul id="results" style="display:none"></ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div>Map center: <span id="coords" class="coords">-1.286400, 36.817200</span></div>
+      <button id="fitBtn" class="btn">Fit All</button>
+      <button id="exportBtn" class="btn">Export GeoJSON</button>
+    </div>
+  </div>
+
+  <div class="map-wrap">
+    <div id="map"></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // center
+    const center = [-1.2864, 36.8172];
+    const map = L.map('map', {preferCanvas:true}).setView(center, 12);
+
+    // OSM tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap contributors' }).addTo(map);
+
+    // NAIROBI CITY BOUNDARY
+    const nairobiBoundary = [
+      [-1.163, 36.650], [-1.140, 36.750], [-1.150, 36.950], [-1.200, 37.100],
+      [-1.400, 37.100], [-1.470, 36.950], [-1.444, 36.850], [-1.420, 36.700],
+      [-1.380, 36.650], [-1.300, 36.630], [-1.163, 36.650]
+    ];
+
+    const boundaryLayer = L.polygon(nairobiBoundary, {
+      color: '#00ff00', weight: 3, opacity: 0.8, fillColor: '#00ff00', fillOpacity: 0.05, dashArray: '10, 5'
+    }).addTo(map);
+    boundaryLayer.bindPopup('<strong>Nairobi City County Boundary</strong><br><span style="font-size:12px">Approximate administrative border</span>');
+
+    // CONSTITUENCIES DATA (17 constituencies)
+    const constituencies = [
+      {name: 'Westlands', color: '#e57373', coords: [[-1.240, 36.750], [-1.240, 36.820], [-1.290, 36.820], [-1.290, 36.750]]},
+      {name: 'Dagoretti North', color: '#f06292', coords: [[-1.270, 36.710], [-1.270, 36.780], [-1.320, 36.780], [-1.320, 36.710]]},
+      {name: 'Dagoretti South', color: '#ba68c8', coords: [[-1.320, 36.710], [-1.320, 36.780], [-1.370, 36.780], [-1.370, 36.710]]},
+      {name: 'Langata', color: '#9575cd', coords: [[-1.320, 36.680], [-1.320, 36.780], [-1.400, 36.780], [-1.400, 36.680]]},
+      {name: 'Kibra', color: '#7986cb', coords: [[-1.290, 36.750], [-1.290, 36.800], [-1.330, 36.800], [-1.330, 36.750]]},
+      {name: 'Roysambu', color: '#64b5f6', coords: [[-1.180, 36.850], [-1.180, 36.920], [-1.230, 36.920], [-1.230, 36.850]]},
+      {name: 'Kasarani', color: '#4fc3f7', coords: [[-1.180, 36.880], [-1.180, 36.970], [-1.240, 36.970], [-1.240, 36.880]]},
+      {name: 'Ruaraka', color: '#4dd0e1', coords: [[-1.230, 36.850], [-1.230, 36.920], [-1.270, 36.920], [-1.270, 36.850]]},
+      {name: 'Embakasi South', color: '#4db6ac', coords: [[-1.310, 36.880], [-1.310, 36.950], [-1.360, 36.950], [-1.360, 36.880]]},
+      {name: 'Embakasi North', color: '#81c784', coords: [[-1.260, 36.880], [-1.260, 36.950], [-1.310, 36.950], [-1.310, 36.880]]},
+      {name: 'Embakasi Central', color: '#aed581', coords: [[-1.280, 36.900], [-1.280, 36.960], [-1.320, 36.960], [-1.320, 36.900]]},
+      {name: 'Embakasi East', color: '#dce775', coords: [[-1.280, 36.920], [-1.280, 37.000], [-1.330, 37.000], [-1.330, 36.920]]},
+      {name: 'Embakasi West', color: '#fff176', coords: [[-1.300, 36.860], [-1.300, 36.920], [-1.340, 36.920], [-1.340, 36.860]]},
+      {name: 'Makadara', color: '#ffd54f', coords: [[-1.280, 36.830], [-1.280, 36.880], [-1.320, 36.880], [-1.320, 36.830]]},
+      {name: 'Kamukunji', color: '#ffb74d', coords: [[-1.270, 36.820], [-1.270, 36.860], [-1.300, 36.860], [-1.300, 36.820]]},
+      {name: 'Starehe', color: '#ff8a65', coords: [[-1.270, 36.800], [-1.270, 36.850], [-1.310, 36.850], [-1.310, 36.800]]},
+      {name: 'Mathare', color: '#a1887f', coords: [[-1.250, 36.850], [-1.250, 36.890], [-1.280, 36.890], [-1.280, 36.850]]}
+    ];
+
+    // WARDS DATA (85 wards - showing major ones)
+    const wards = [
+      // Westlands Constituency
+      {name: 'Kitisuru', constituency: 'Westlands', coords: [[-1.220, 36.770], [-1.220, 36.810], [-1.250, 36.810], [-1.250, 36.770]]},
+      {name: 'Parklands/Highridge', constituency: 'Westlands', coords: [[-1.250, 36.790], [-1.250, 36.820], [-1.275, 36.820], [-1.275, 36.790]]},
+      {name: 'Karura', constituency: 'Westlands', coords: [[-1.240, 36.820], [-1.240, 36.850], [-1.265, 36.850], [-1.265, 36.820]]},
+      {name: 'Kangemi', constituency: 'Westlands', coords: [[-1.260, 36.730], [-1.260, 36.760], [-1.285, 36.760], [-1.285, 36.730]]},
+      {name: 'Mountain View', constituency: 'Westlands', coords: [[-1.265, 36.740], [-1.265, 36.770], [-1.285, 36.770], [-1.285, 36.740]]},
+      
+      // Dagoretti North
+      {name: 'Kilimani', constituency: 'Dagoretti North', coords: [[-1.285, 36.770], [-1.285, 36.800], [-1.305, 36.800], [-1.305, 36.770]]},
+      {name: 'Kawangware', constituency: 'Dagoretti North', coords: [[-1.285, 36.730], [-1.285, 36.760], [-1.310, 36.760], [-1.310, 36.730]]},
+      {name: 'Gatina', constituency: 'Dagoretti North', coords: [[-1.300, 36.750], [-1.300, 36.775], [-1.320, 36.775], [-1.320, 36.750]]},
+      {name: 'Kileleshwa', constituency: 'Dagoretti North', coords: [[-1.280, 36.775], [-1.280, 36.795], [-1.300, 36.795], [-1.300, 36.775]]},
+      
+      // Langata
+      {name: 'Karen', constituency: 'Langata', coords: [[-1.320, 36.690], [-1.320, 36.730], [-1.350, 36.730], [-1.350, 36.690]]},
+      {name: 'Nairobi West', constituency: 'Langata', coords: [[-1.305, 36.815], [-1.305, 36.840], [-1.330, 36.840], [-1.330, 36.815]]},
+      {name: 'Mugumo-ini', constituency: 'Langata', coords: [[-1.330, 36.750], [-1.330, 36.780], [-1.355, 36.780], [-1.355, 36.750]]},
+      {name: 'South C', constituency: 'Langata', coords: [[-1.305, 36.820], [-1.305, 36.845], [-1.325, 36.845], [-1.325, 36.820]]},
+      {name: 'Nyayo Highrise', constituency: 'Langata', coords: [[-1.315, 36.835], [-1.315, 36.855], [-1.335, 36.855], [-1.335, 36.835]]},
+      
+      // Kibra
+      {name: 'Laini Saba', constituency: 'Kibra', coords: [[-1.305, 36.765], [-1.305, 36.785], [-1.320, 36.785], [-1.320, 36.765]]},
+      {name: 'Lindi', constituency: 'Kibra', coords: [[-1.310, 36.780], [-1.310, 36.795], [-1.325, 36.795], [-1.325, 36.780]]},
+      {name: 'Makina', constituency: 'Kibra', coords: [[-1.305, 36.785], [-1.305, 36.800], [-1.318, 36.800], [-1.318, 36.785]]},
+      
+      // Roysambu
+      {name: 'Githurai', constituency: 'Roysambu', coords: [[-1.165, 36.900], [-1.165, 36.930], [-1.190, 36.930], [-1.190, 36.900]]},
+      {name: 'Kahawa West', constituency: 'Roysambu', coords: [[-1.180, 36.920], [-1.180, 36.950], [-1.205, 36.950], [-1.205, 36.920]]},
+      {name: 'Zimmerman', constituency: 'Roysambu', coords: [[-1.200, 36.880], [-1.200, 36.910], [-1.225, 36.910], [-1.225, 36.880]]},
+      {name: 'Roysambu', constituency: 'Roysambu', coords: [[-1.210, 36.870], [-1.210, 36.895], [-1.230, 36.895], [-1.230, 36.870]]},
+      
+      // Kasarani
+      {name: 'Clay City', constituency: 'Kasarani', coords: [[-1.215, 36.880], [-1.215, 36.905], [-1.235, 36.905], [-1.235, 36.880]]},
+      {name: 'Mwiki', constituency: 'Kasarani', coords: [[-1.210, 36.905], [-1.210, 36.930], [-1.230, 36.930], [-1.230, 36.905]]},
+      {name: 'Kasarani', constituency: 'Kasarani', coords: [[-1.220, 36.900], [-1.220, 36.925], [-1.240, 36.925], [-1.240, 36.900]]},
+      
+      // Starehe
+      {name: 'Nairobi Central', constituency: 'Starehe', coords: [[-1.285, 36.815], [-1.285, 36.830], [-1.300, 36.830], [-1.300, 36.815]]},
+      {name: 'Ngara', constituency: 'Starehe', coords: [[-1.275, 36.825], [-1.275, 36.840], [-1.290, 36.840], [-1.290, 36.825]]},
+      {name: 'Pangani', constituency: 'Starehe', coords: [[-1.265, 36.835], [-1.265, 36.850], [-1.280, 36.850], [-1.280, 36.835]]},
+      {name: 'Ziwani/Kariokor', constituency: 'Starehe', coords: [[-1.280, 36.835], [-1.280, 36.850], [-1.295, 36.850], [-1.295, 36.835]]},
+      
+      // Mathare
+      {name: 'Hospital', constituency: 'Mathare', coords: [[-1.260, 36.855], [-1.260, 36.870], [-1.275, 36.870], [-1.275, 36.855]]},
+      {name: 'Mabatini', constituency: 'Mathare', coords: [[-1.265, 36.870], [-1.265, 36.885], [-1.280, 36.885], [-1.280, 36.870]]},
+      {name: 'Huruma', constituency: 'Mathare', coords: [[-1.255, 36.865], [-1.255, 36.880], [-1.270, 36.880], [-1.270, 36.865]]},
+      
+      // Embakasi South
+      {name: 'Imara Daima', constituency: 'Embakasi South', coords: [[-1.330, 36.890], [-1.330, 36.915], [-1.350, 36.915], [-1.350, 36.890]]},
+      {name: 'Kwa Njenga', constituency: 'Embakasi South', coords: [[-1.325, 36.910], [-1.325, 36.930], [-1.345, 36.930], [-1.345, 36.910]]},
+      {name: 'Kwa Reuben', constituency: 'Embakasi South', coords: [[-1.335, 36.900], [-1.335, 36.920], [-1.355, 36.920], [-1.355, 36.900]]},
+      
+      // Embakasi North
+      {name: 'Kariobangi North', constituency: 'Embakasi North', coords: [[-1.265, 36.895], [-1.265, 36.920], [-1.285, 36.920], [-1.285, 36.895]]},
+      {name: 'Dandora Area I', constituency: 'Embakasi North', coords: [[-1.255, 36.915], [-1.255, 36.935], [-1.275, 36.935], [-1.275, 36.915]]},
+      {name: 'Dandora Area II', constituency: 'Embakasi North', coords: [[-1.250, 36.925], [-1.250, 36.945], [-1.270, 36.945], [-1.270, 36.925]]},
+      
+      // Embakasi Central
+      {name: 'Kayole North', constituency: 'Embakasi Central', coords: [[-1.265, 36.935], [-1.265, 36.960], [-1.285, 36.960], [-1.285, 36.935]]},
+      {name: 'Kayole Central', constituency: 'Embakasi Central', coords: [[-1.270, 36.945], [-1.270, 36.970], [-1.290, 36.970], [-1.290, 36.945]]},
+      {name: 'Kayole South', constituency: 'Embakasi Central', coords: [[-1.275, 36.950], [-1.275, 36.975], [-1.295, 36.975], [-1.295, 36.950]]},
+      
+      // Makadara
+      {name: 'Maringo/Hamza', constituency: 'Makadara', coords: [[-1.285, 36.835], [-1.285, 36.855], [-1.305, 36.855], [-1.305, 36.835]]},
+      {name: 'Viwandani', constituency: 'Makadara', coords: [[-1.295, 36.850], [-1.295, 36.870], [-1.315, 36.870], [-1.315, 36.850]]},
+      {name: 'Harambee', constituency: 'Makadara', coords: [[-1.290, 36.840], [-1.290, 36.860], [-1.308, 36.860], [-1.308, 36.840]]},
+      
+      // Kamukunji
+      {name: 'Pumwani', constituency: 'Kamukunji', coords: [[-1.275, 36.840], [-1.275, 36.855], [-1.290, 36.855], [-1.290, 36.840]]},
+      {name: 'Eastleigh North', constituency: 'Kamukunji', coords: [[-1.270, 36.850], [-1.270, 36.865], [-1.285, 36.865], [-1.285, 36.850]]},
+      {name: 'Eastleigh South', constituency: 'Kamukunji', coords: [[-1.275, 36.855], [-1.275, 36.870], [-1.290, 36.870], [-1.290, 36.855]]},
+      {name: 'Airbase', constituency: 'Kamukunji', coords: [[-1.280, 36.860], [-1.280, 36.875], [-1.295, 36.875], [-1.295, 36.860]]}
+    ];
+
+    // Create constituency layers
+    const constituencyLayers = L.layerGroup();
+    constituencies.forEach(c => {
+      const polygon = L.polygon(c.coords, {
+        color: c.color,
+        weight: 2,
+        opacity: 0.7,
+        fillColor: c.color,
+        fillOpacity: 0.15
+      });
+      polygon.bindPopup(`<strong>${c.name} Constituency</strong><br><span class="small">Click to view details</span>`);
+      
+      // Add label
+      const center = polygon.getBounds().getCenter();
+      L.marker(center, {
+        icon: L.divIcon({
+          className: 'constituency-label',
+          html: c.name,
+          iconSize: [100, 20]
+        })
+      }).addTo(constituencyLayers);
+      
+      polygon.addTo(constituencyLayers);
+    });
+
+    // Create ward layers
+    const wardLayers = L.layerGroup();
+    wards.forEach(w => {
+      const polygon = L.polygon(w.coords, {
+        color: '#333',
+        weight: 1,
+        opacity: 0.5,
+        fillColor: '#fff',
+        fillOpacity: 0.05,
+        dashArray: '3, 3'
+      });
+      polygon.bindPopup(`<strong>${w.name} Ward</strong><br><span class="small">Constituency: ${w.constituency}</span>`);
+      
+      // Add label (only visible at higher zoom)
+      const center = polygon.getBounds().getCenter();
+      const label = L.marker(center, {
+        icon: L.divIcon({
+          className: 'ward-label',
+          html: w.name,
+          iconSize: [80, 16]
+        })
+      });
+      
+      // Show ward labels only at zoom level 13+
+      map.on('zoomend', function() {
+        if (map.getZoom() >= 13) {
+          label.addTo(wardLayers);
+        } else {
+          wardLayers.removeLayer(label);
+        }
+      });
+      
+      polygon.addTo(wardLayers);
+    });
+
+    // categories / layers
+    const layers = {
+      hospital: L.layerGroup().addTo(map),
+      police: L.layerGroup().addTo(map),
+      mall: L.layerGroup().addTo(map),
+      church: L.layerGroup().addTo(map),
+      mosque: L.layerGroup().addTo(map),
+      military: L.layerGroup().addTo(map),
+      hotel: L.layerGroup().addTo(map),
+      other: L.layerGroup().addTo(map)
+    };
+
+    const icons = {
+      hospital: label => L.divIcon({html:`<span title="${label}">🏥</span>`, className:'cat-icon', iconSize:[28,28]}),
+      police: label => L.divIcon({html:`<span title="${label}">👮</span>`, className:'cat-icon', iconSize:[28,28]}),
+      mall: label => L.divIcon({html:`<span title="${label}">🛍️</span>`, className:'cat-icon', iconSize:[28,28]}),
+      church: label => L.divIcon({html:`<span title="${label}">⛪</span>`, className:'cat-icon', iconSize:[28,28]}),
+      mosque: label => L.divIcon({html:`<span title="${label}">🕌</span>`, className:'cat-icon', iconSize:[28,28]}),
+      military: label => L.divIcon({html:`<span title="${label}">🪖</span>`, className:'cat-icon', iconSize:[28,28]}),
+      hotel: label => L.divIcon({html:`<span title="${label}">🏨</span>`, className:'cat-icon', iconSize:[28,28]}),
+      other: label => L.divIcon({html:`<span title="${label}">📌</span>`, className:'cat-icon', iconSize:[28,28]})
+    };
+
+    // --- PRELOADED DATA ---
+    const places = [
+      // HOSPITALS
+      {category:'hospital', label:'Kenyatta National Hospital(KNH)', lat:-1.30054, lng:36.80695, source:'knh.or.ke'},
+      {category:'hospital', label:'The Nairobi Hospital', lat:-1.296115, lng:36.804718, source:'wikipedia'},
+      {category:'hospital', label:'Aga Khan University Hospital', lat:-1.262306, lng:36.823791, source:'aku.edu'},
+      {category:'hospital', label:"M.P. Shah Hospital", lat:-1.263268, lng:36.812076, source:'wikipedia'},
+      {category:'hospital', label:"Gertrude's Children's Hospital (clinic network)", lat:-1.300, lng:36.820, source:'gerties.org'},
+      {category:'hospital', label:"Kenyatta University Teaching, Referral and Research Hospital (KUTRRH)", lat:-1.175833, lng:36.915833, source:'wikipedia.org'},
+      {category:'hospital', label:"Mama Lucy Kibaki District Hospital", lat:-1.27416, lng:36.89843, source:'afro.co.ke'},
+      {category:'hospital', label:"Mbagathi District Hospital", lat:-1.30793, lng:36.80317, source:'afro.co.ke'},
+      {category:'hospital', label:"Pumwani Maternity Hospital", lat:-1.28028, lng:36.84552, source:'user knowledge'},
+      {category:'hospital', label:"National Spinal Injury Referral Hospital", lat:-1.28567, lng:36.79339, source:'user knowledge'},
+      {category:'hospital', label:"Mathari National Teaching and Referral Hospital", lat:-1.26097, lng:36.84912, source:'user knowledge'},
+      {category:'hospital', label:"The Mater Hospital (Mater Misericordiae Hospital)", lat:-1.30672, lng:36.83427, source:'user knowledge'},
+      {category:'hospital', label:"The Karen Hospital", lat:-1.33687, lng:36.72589, source:'user knowledge'},
+      {category:'hospital', label:"Avenue Hospital", lat:-1.264508, lng:36.817897, source:'user knowledge'},
+      {category:'hospital', label:"Coptic Hospital", lat:-1.30096, lng:36.79893, source:'user knowledge'},
+      {category:'hospital', label:"Nairobi Women's Hospital (Hurlingham)", lat:-1.29, lng:36.80, source:'user knowledge'},
+      {category:'hospital', label:"Guru Nanak Ramgarhia Sikh Hospital", lat:-1.27, lng:36.83, source:'user knowledge'},
+      {category:'hospital', label:"Nairobi South Hospital", lat:-1.31359, lng:36.8283, source:'user knowledge'},
+      {category:'hospital', label:"The Nairobi West Hospital", lat:-1.30684, lng:36.82576, source:'AfroData'},
+      {category:'hospital', label:"St. Francis Community Hospital Kasarani", lat:-1.22523, lng:36.91407, source:'KMHFR'},
+      {category:'hospital', label:"Komarock Modern Healthcare (Komarock)", lat:-1.278938, lng:36.940733, source:'Google Maps'},
+      {category:'hospital', label:"Komarock Modern Healthcare (Utawala)", lat:-1.270414, lng:36.980482, source:'user knowledge'},
+      {category:'hospital', label:"Komarock Modern Healthcare (Eastleigh)", lat:-1.273767, lng:36.840798, source:'Facebook'},
+      {category:'hospital', label:"AAR Hospital Kiambu Road", lat:-1.24, lng:36.84, source:'user knowledge'},
+      {category:'hospital', label:"Ladnan Hospital", lat:-1.26986, lng:36.84082, source:'KMHFR'},
+      {category:'hospital', label:"Metropolitan Hospital Nairobi", lat:-1.28791, lng:36.87493, source:'KMHFR'},
+      {category:'hospital', label:"St. Mary's Mission Hospital (Lang'ata)", lat:-1.32193, lng:36.77411, source:'AfroData'},
+      {category:'hospital', label:"Meridian Equator Hospital", lat:-1.30801, lng:36.82421, source:'KMHFR'},
+      {category:'hospital', label:"Bristol Park Hospital Tasia Embakasi", lat:-1.319011, lng:36.899199, source:'KMHFR'},
+      {category:'hospital', label:"Mariakani Cottage Hospital South B", lat:-1.306915, lng:36.837332, source:'Google Maps'},
+      {category:'hospital', label:"St Scholastica Uzima Hospital Nairobi", lat:-1.25, lng:36.86, source:'user knowledge'},
+      {category:'hospital', label:"Chiromo Lane Medical Centre", lat:-1.26917, lng:36.80981, source:'AfroData'},
+      {category:'hospital', label:"LifeCare Hospitals Nairobi (Mlolongo)", lat:-1.4, lng:36.94, source:'user knowledge'},
+
+      // POLICE
+      {category:'police', label:'Nairobi Central Police Station', lat:-1.29090, lng:36.82260, source:'kenyatimes'},
+      {category:'police', label:"Kilimani Police Station", lat:-1.29208, lng:36.78696, source:'COVAW'},
+      {category:'police', label:"Industrial Area Police Station", lat:-1.305, lng:36.836, source:'COVAW'},
+      {category:'police', label:"Muthaiga Police Station", lat:-1.24661, lng:36.82583, source:'Google Maps'},
+      {category:'police', label:"Muthangari Police Station", lat:-1.28286, lng:36.77259, source:'Google Maps'},
+      {category:'police', label:"Parklands Police Station", lat:-1.27, lng:36.81, source:'distancesfrom.com'},
+      {category:'police', label:"Kasarani Police Station", lat:-1.21855, lng:36.90825, source:'COVAW'},
+      {category:'police', label:"Pangani Police Station", lat:-1.267, lng:36.84, source:'COVAW'},
+      {category:'police', label:"Embakasi Police Station", lat:-1.31, lng:36.90, source:'COVAW'},
+      {category:'police', label:"Buru Buru Police Station", lat:-1.28717, lng:36.8906, source:'COVAW'},
+      {category:'police', label:"Jogoo Road Police Station", lat:-1.294, lng:36.848, source:'COVAW'},
+      {category:'police', label:"Shauri Moyo Police Station", lat:-1.287, lng:36.85, source:'COVAW'},
+      {category:'police', label:"Langata Police Station (Post)", lat:-1.33, lng:36.78, source:'COVAW'},
+      {category:'police', label:"Kileleshwa Police Station", lat:-1.29, lng:36.78, source:'COVAW'},
+      {category:'police', label:"Karen Police Station", lat:-1.328, lng:36.711, source:'COVAW'},
+      {category:'police', label:"Hardy Police Post", lat:-1.33, lng:36.75, source:'COVAW'},
+      {category:'police', label:"Kamukunji Police Station", lat:-1.285, lng:36.835, source:'COVAW'},
+      {category:'police', label:"Ruaraka Police Post", lat:-1.23, lng:36.89, source:'COVAW'},
+      {category:'police', label:"Runda Police Station", lat:-1.22, lng:36.80, source:'COVAW'},
+      {category:'police', label:"Dandora Police Station", lat:-1.25, lng:36.93, source:'COVAW'},
+      {category:'police', label:"Kayole Police Station", lat:-1.25, lng:36.95, source:'COVAW'},
+      {category:'police', label:"Capital Hill Police Post", lat:-1.288, lng:36.81, source:'nation.africa'},
+      {category:'police', label:"KICC Police Station", lat:-1.2877, lng:36.8227, source:'user knowledge'},
+      {category:'police', label:"Parliament Police Station", lat:-1.288, lng:36.817, source:'user knowledge'},
+      {category:'police', label:'Westlands Police Station', lat:-1.27100, lng:36.80350, source:'localindex'},
+
+      // MALLS
+      {category:'mall', label:'Sarit Centre', lat:-1.25450, lng:36.79700, source:'localmaps'},
+      {category:'mall', label:'Westgate Shopping Mall', lat:-1.28110, lng:36.78660, source:'localmaps'},
+      {category:'mall', label:'The Junction Mall', lat:-1.25640, lng:36.79760, source:'localmaps'},
+      {category:'mall', label:'Yaya Centre', lat:-1.29220, lng:36.78980, source:'localmaps'},
+      {category:'mall', label:"Garden City Mall", lat:-1.25895, lng:36.87704, source:'Google Maps'},
+      {category:'mall', label:"Two Rivers Mall", lat:-1.21857, lng:36.82025, source:'Google Maps'},
+      {category:'mall', label:"Village Market", lat:-1.2333, lng:36.8146, source:'Google Maps'},
+      {category:'mall', label:"Galleria Shopping Mall", lat:-1.3503, lng:36.7865, source:'Google Maps'},
+      {category:'mall', label:"Capital Centre", lat:-1.306, lng:36.837, source:'Google Maps'},
+      {category:'mall', label:"TRM (Thika Road Mall)", lat:-1.2291, lng:36.8878, source:'Google Maps'},
+      {category:'mall', label:"Gateway Mall (Syokimau/Airport)", lat:-1.3283, lng:36.9387, source:'Google Maps'},
+      {category:'mall', label:"Karen Hub Mall", lat:-1.3323, lng:36.7214, source:'Google Maps'},
+      {category:'mall', label:"Prestige Plaza", lat:-1.2988, lng:36.7995, source:'Google Maps'},
+      {category:'mall', label:"Uchumi Hyper Ngong Road", lat:-1.307, lng:36.77, source:'user knowledge'},
+      {category:'mall', label:"Lavington Mall", lat:-1.288, lng:36.769, source:'Google Maps'},
+      {category:'mall', label:"Mountain View Mall", lat:-1.268, lng:36.746, source:'user knowledge'},
+      {category:'mall', label:"Greenspan Mall Donholm", lat:-1.2829, lng:36.897, source:'Google Maps'},
+
+      // CHURCHES
+      {category:'church', label:"All Saints' Cathedral Nairobi (Anglican)", lat:-1.28320, lng:36.82210, source:'search'},
+      {category:'church', label:"Cathedral Basilica of the Holy Family (Catholic)", lat:-1.287222, lng:36.819722, source:'search'},
+      {category:'church', label:"CITAM Valley Road (Pentecostal)", lat:-1.2965, lng:36.7930, source:'search'},
+      {category:'church', label:"Nairobi Baptist Church - Ngong Road", lat:-1.2995, lng:36.7905, source:'search'},
+      {category:'church', label:"Jubilee Christian Church (JCC) Parklands", lat:-1.2676, lng:36.8078, source:'search'},
+      {category:'church', label:"Nairobi Chapel Westlands", lat:-1.2604, lng:36.7960, source:'search'},
+      {category:'church', label:"PCEA St. Andrew's Church (Presbyterian)", lat:-1.281, lng:36.805, source:'search'},
+
+      // MOSQUES
+      {category:'mosque', label:"Jamia Mosque (CBD)", lat:-1.28350, lng:36.82430, source:'search'},
+      {category:'mosque', label:"Masjid Aqsa", lat:-1.277, lng:36.858, source:'search'},
+      {category:'mosque', label:"Parklands Mosque", lat:-1.267, lng:36.804, source:'search'},
+      {category:'mosque', label:"Masjid Pumwani", lat:-1.276, lng:36.843, source:'search'},
+
+      // MILITARY
+      {category:'military', label:"Langata Barracks (Kenya Army)", lat:-1.32750, lng:36.76200, source:'search'},
+      {category:'military', label:"Moi Air Base (Eastleigh, KAF HQ)", lat:-1.277194, lng:36.86229, source:'search'},
+      {category:'military', label:"Kahawa Garrison Camp (Kenya Army)", lat:-1.161, lng:36.953, source:'search'},
+      {category:'military', label:"Defence Headquarters (Waterworks Camp)", lat:-1.2917, lng:36.7958, source:'search'},
+
+      // HOTELS
+      {category:'hotel', label:"Sankara Nairobi", lat:-1.27670, lng:36.81540, source:'search'},
+      {category:'hotel', label:"Villa Rosa Kempinski", lat:-1.2795, lng:36.8095, source:'search'},
+      {category:'hotel', label:"Sarova Stanley", lat:-1.28350, lng:36.82120, source:'search'},
+      {category:'hotel', label:"InterContinental Nairobi (Upper Hill)", lat:-1.29500, lng:36.81300, source:'search'},
+      {category:'hotel', label:"Fairmont Norfolk Hotel (CBD)", lat:-1.281, lng:36.817, source:'search'}
+    ];
+
+    // create markers
+    const markerIndex = [];
+    places.forEach(p => {
+      const m = L.marker([p.lat, p.lng], { icon: icons[p.category](p.label), title:p.label, draggable:true });
+      m.bindTooltip(p.label, {direction:'top'});
+      const popupHtml = `<div style="font-weight:700">${p.label}</div>
+        <div class="small">${p.category.charAt(0).toUpperCase()+p.category.slice(1)}</div>
+        <div class="small">Source: ${p.source || 'web'}</div>
+        <div class="popup-actions">
+          <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.lat + ',' + p.lng)}" target="_blank">Open in Google Maps</a>
+        </div>`;
+      m.bindPopup(popupHtml);
+      m.item = p;
+      layers[p.category].addLayer(m);
+      markerIndex.push({marker:m, item:p});
+      m.on('contextmenu', () => {
+        if (confirm('Delete this marker?')) layers[p.category].removeLayer(m);
+      });
+    });
+
+    // layer control
+    const overlays = {
+      "🗺️ Constituencies": constituencyLayers,
+      "📍 Wards": wardLayers,
+      "🟢 City Boundary": boundaryLayer,
+      "🏥 Hospitals": layers.hospital,
+      "👮 Police Stations": layers.police,
+      "🛍️ Malls": layers.mall,
+      "⛪ Churches": layers.church,
+      "🕌 Mosques": layers.mosque,
+      "🪖 Military": layers.military,
+      "🏨 Hotels": layers.hotel,
+      "📌 Other": layers.other
+    };
+    L.control.layers(null, overlays, {collapsed:false}).addTo(map);
+
+    // legend
+    const legend = L.control({position:'bottomright'});
+    legend.onAdd = () => {
+      const div = L.DomUtil.create('div','legend');
+      div.style.background='rgba(255,255,255,0.95)';
+      div.style.padding='8px 10px'; div.style.border='1px solid #ddd';
+      div.innerHTML = `<strong>Legend</strong>
+        <div style="margin-top:8px;font-size:11px">
+          <div style="margin-bottom:4px"><strong>Administrative:</strong></div>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><div class="dot" style="background:rgba(255,0,0,0.3);border:2px solid red"></div> Constituencies</div>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><div class="dot" style="background:rgba(255,255,255,0.1);border:1px dashed #333"></div> Wards</div>
+          <div style="margin-bottom:4px"><strong>Safe Havens:</strong></div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#c62828"></div> Hospitals</div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#1e88e5"></div> Police</div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#6a1b9a"></div> Malls</div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#7cb342"></div> Churches</div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#ffb300"></div> Mosques</div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#8d6e63"></div> Military</div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#546e7a"></div> Hotels</div>
+        </div>`;
+      return div;
+    };
+    legend.addTo(map);
+
+    // fit all button
+    document.getElementById('fitBtn').addEventListener('click', () => {
+      const bounds = L.latLngBounds([center]);
+      markerIndex.forEach(mi => bounds.extend(mi.marker.getLatLng()));
+      map.fitBounds(bounds.pad(0.2));
+    });
+
+    // export GeoJSON
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const features = markerIndex.flatMap(mi => {
+        const ll = mi.marker.getLatLng();
+        return {
+          type:'Feature',
+          geometry:{type:'Point', coordinates:[ll.lng, ll.lat]},
+          properties:{category:mi.item.category, label:mi.item.label, source:mi.item.source}
+        };
+      });
+      const geojson = {type:'FeatureCollection', features};
+      const blob = new Blob([JSON.stringify(geojson, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'nairobi-safehavens.geojson'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    // coords display
+    function updateCoordsDisplay(){ const c = map.getCenter(); document.getElementById('coords').textContent = c.lat.toFixed(6)+', '+c.lng.toFixed(6); }
+    map.on('moveend', updateCoordsDisplay); updateCoordsDisplay();
+
+    // SEARCH
+    const searchInput = document.getElementById('search');
+    const resultsEl = document.getElementById('results');
+
+    function showResults(items){
+      if(!items.length){ resultsEl.style.display='none'; resultsEl.innerHTML=''; return; }
+      resultsEl.style.display='block';
+      resultsEl.innerHTML = items.map((mi, idx) => `<li data-idx="${idx}"><strong>${mi.item.label}</strong> <span style="color:#666">(${mi.item.category})</span></li>`).join('');
+      Array.from(resultsEl.children).forEach(li => {
+        li.onclick = () => {
+          const mi = items[+li.dataset.idx];
+          map.setView([mi.item.lat, mi.item.lng], 17);
+          mi.marker.openPopup();
+          resultsEl.style.display='none';
+        };
+      });
+    }
+
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if(!q) return showResults([]);
+      const matches = markerIndex.filter(mi => {
+        return mi.item.label.toLowerCase().includes(q) || mi.item.category.toLowerCase().includes(q);
+      }).slice(0,50);
+      showResults(matches);
+    });
+
+    document.addEventListener('click', (ev) => {
+      if(!ev.target.closest('.searchWrap')) resultsEl.style.display='none';
+    });
+
+  </script>
+</body>
+</html>

@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Nairobi — Safe Havens & Risk Hotspots</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html,body{height:100%;margin:0;font-family:Inter, Arial, sans-serif}
+    .topbar{
+      display:flex;gap:12px;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid #e6e6e6;box-sizing:border-box;
+    }
+    .left { display:flex; gap:12px; align-items:center; width:60%; }
+    .right { margin-left:auto; display:flex; gap:10px; align-items:center; }
+    .map-wrap { height: calc(100vh - 72px); }
+    #map { height:100%; width:100% }
+    .btn { padding:8px 10px;border-radius:6px;border:0;cursor:pointer;background:#1976d2;color:#fff }
+    .select { padding:8px;border-radius:6px;border:1px solid #ccc }
+    .coords { font-weight:600;font-size:13px }
+    .legend { padding:10px 12px;background:rgba(255,255,255,0.97);border:2px solid #333;border-radius:6px;max-width:280px }
+    .legend .row { display:flex; align-items:center; gap:8px; margin:6px 0; }
+    .dot{width:14px;height:14px;border-radius:4px;display:inline-block}
+    .searchWrap { position:relative; width:100%; }
+    input#search {
+      width:100%; padding:10px 12px; border-radius:8px; border:1px solid #ccc; font-size:14px;
+    }
+    ul#results {
+      position:absolute; left:0; right:0; top:44px; max-height:220px; overflow:auto;
+      background:white; border:1px solid #ddd; border-radius:6px; padding:6px 0; margin:0; list-style:none; z-index:2000;
+    }
+    ul#results li { padding:8px 10px; cursor:pointer; border-bottom:1px solid #f2f2f2; }
+    ul#results li:hover { background:#f7f7f7; }
+    .cat-icon span { font-size:20px; display:block; transform:translateY(2px); }
+    .popup-actions { margin-top:8px; }
+    .small { font-size:13px; color:#555; }
+    .risk-popup { max-width:300px; }
+    .risk-popup h3 { margin:0 0 8px 0; color:#d32f2f; font-size:16px; }
+    .risk-popup .risk-level { 
+      display:inline-block; 
+      padding:3px 8px; 
+      border-radius:4px; 
+      font-size:11px; 
+      font-weight:bold; 
+      margin-bottom:8px;
+    }
+    .risk-high { background:#d32f2f; color:white; }
+    .risk-medium { background:#f57c00; color:white; }
+    .risk-factors { margin-top:8px; }
+    .risk-factors li { font-size:12px; margin:4px 0; line-height:1.4; }
+    .hotspot-label {
+      background: rgba(211,47,47,0.9);
+      color: white;
+      border: 2px solid #b71c1c;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-weight: bold;
+      font-size: 11px;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="left">
+      <div style="width:100%">
+        <strong>Nairobi — Safe Havens & Risk Hotspots</strong><br>
+        <div style="font-size:13px;color:#444;margin-top:6px">
+          <span style="color:#d32f2f;font-weight:600">⚠️ RED ZONES:</span> High-risk hotspot areas | 
+          <span style="color:#2e7d32;font-weight:600">🟢 GREEN MARKERS:</span> Safe havens
+        </div>
+        <div style="margin-top:8px" class="searchWrap">
+          <input id="search" placeholder="Search safe havens or hotspots — e.g. 'Kibra', 'Kenyatta Hospital', 'police'"/>
+          <ul id="results" style="display:none"></ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div>Map center: <span id="coords" class="coords">-1.286400, 36.817200</span></div>
+      <button id="fitBtn" class="btn">Fit All</button>
+      <button id="exportBtn" class="btn">Export Data</button>
+    </div>
+  </div>
+
+  <div class="map-wrap">
+    <div id="map"></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // center
+    const center = [-1.2864, 36.8172];
+    const map = L.map('map', {preferCanvas:true}).setView(center, 12);
+
+    // OSM tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap contributors' }).addTo(map);
+
+    // NAIROBI CITY BOUNDARY
+    const nairobiBoundary = [
+      [-1.163, 36.650], [-1.140, 36.750], [-1.150, 36.950], [-1.200, 37.100],
+      [-1.400, 37.100], [-1.470, 36.950], [-1.444, 36.850], [-1.420, 36.700],
+      [-1.380, 36.650], [-1.300, 36.630], [-1.163, 36.650]
+    ];
+
+    const boundaryLayer = L.polygon(nairobiBoundary, {
+      color: '#00ff00', weight: 3, opacity: 0.8, fillColor: '#00ff00', fillOpacity: 0.05, dashArray: '10, 5'
+    }).addTo(map);
+    boundaryLayer.bindPopup('<strong>Nairobi City County Boundary</strong>');
+
+    // ============ HOTSPOT AREAS WITH RISK FACTORS ============
+    const hotspots = [
+      {
+        name: 'KIBRA',
+        riskLevel: 'HIGH',
+        coords: [
+          [-1.305, 36.750], [-1.305, 36.790], [-1.330, 36.790], [-1.330, 36.750], [-1.305, 36.750]
+        ],
+        center: [-1.3175, 36.770],
+        factors: [
+          'Political gang activity',
+          'Drug abuse networks',
+          'Zoning along party lines',
+          'High youth unemployment',
+          'Informal settlements'
+        ]
+      },
+      {
+        name: 'MATHARE (Mlango Kubwa)',
+        riskLevel: 'HIGH',
+        coords: [
+          [-1.250, 36.850], [-1.250, 36.890], [-1.280, 36.890], [-1.280, 36.850], [-1.250, 36.850]
+        ],
+        center: [-1.265, 36.870],
+        factors: [
+          'Youth radicalization',
+          'Idle populations',
+          'Political intolerance',
+          'Gang recruitment zones',
+          'Limited police presence'
+        ]
+      },
+      {
+        name: 'KAWANGWARE',
+        riskLevel: 'HIGH',
+        coords: [
+          [-1.285, 36.730], [-1.285, 36.760], [-1.310, 36.760], [-1.310, 36.730], [-1.285, 36.730]
+        ],
+        center: [-1.2975, 36.745],
+        factors: [
+          'Gangs for hire',
+          'Political zoning',
+          'Drug-related crime',
+          'Unregulated transport hubs',
+          'Youth militia activity'
+        ]
+      },
+      {
+        name: 'KANGEMI',
+        riskLevel: 'HIGH',
+        coords: [
+          [-1.260, 36.730], [-1.260, 36.760], [-1.285, 36.760], [-1.285, 36.730], [-1.260, 36.730]
+        ],
+        center: [-1.2725, 36.745],
+        factors: [
+          'Gangs for hire',
+          'Political zoning',
+          'Drug-related crime',
+          'Informal settlements',
+          'Transport hub violence'
+        ]
+      },
+      {
+        name: 'DANDORA',
+        riskLevel: 'HIGH',
+        coords: [
+          [-1.245, 36.915], [-1.245, 36.950], [-1.275, 36.950], [-1.275, 36.915], [-1.245, 36.915]
+        ],
+        center: [-1.260, 36.9325],
+        factors: [
+          'Small arms presence',
+          'Gang activity',
+          'Political mobilization',
+          'Youth unemployment',
+          'Drug trafficking routes'
+        ]
+      },
+      {
+        name: 'KOROGOCHO',
+        riskLevel: 'HIGH',
+        coords: [
+          [-1.250, 36.880], [-1.250, 36.910], [-1.270, 36.910], [-1.270, 36.880], [-1.250, 36.880]
+        ],
+        center: [-1.260, 36.895],
+        factors: [
+          'Small arms presence',
+          'Gang activity',
+          'Political mobilization',
+          'Informal settlements',
+          'Limited security access'
+        ]
+      },
+      {
+        name: 'KAYOLE',
+        riskLevel: 'HIGH',
+        coords: [
+          [-1.265, 36.935], [-1.265, 36.975], [-1.295, 36.975], [-1.295, 36.935], [-1.265, 36.935]
+        ],
+        center: [-1.280, 36.955],
+        factors: [
+          'Youth gangs',
+          'Small weapons circulation',
+          'Political rivalry',
+          'Motorbike gang activity',
+          'Drug abuse'
+        ]
+      },
+      {
+        name: 'JERICHO (Umoja)',
+        riskLevel: 'HIGH',
+        coords: [
+          [-1.275, 36.900], [-1.275, 36.930], [-1.300, 36.930], [-1.300, 36.900], [-1.275, 36.900]
+        ],
+        center: [-1.2875, 36.915],
+        factors: [
+          'Youth gangs',
+          'Small weapons',
+          'Political rivalry',
+          'Gang recruitment',
+          'Transport hub tensions'
+        ]
+      },
+      {
+        name: 'UMOJA',
+        riskLevel: 'HIGH',
+        coords: [
+          [-1.280, 36.920], [-1.280, 36.950], [-1.305, 36.950], [-1.305, 36.920], [-1.280, 36.920]
+        ],
+        center: [-1.2925, 36.935],
+        factors: [
+          'Youth gangs',
+          'Small weapons',
+          'Political rivalry',
+          'Estate-based conflicts',
+          'Drug distribution points'
+        ]
+      },
+      {
+        name: 'EASTLEIGH',
+        riskLevel: 'HIGH',
+        coords: [
+          [-1.270, 36.840], [-1.270, 36.870], [-1.295, 36.870], [-1.295, 36.840], [-1.270, 36.840]
+        ],
+        center: [-1.2825, 36.855],
+        factors: [
+          'Political intolerance',
+          'Gang presence',
+          'Motorbike-based mobilization',
+          'Ethnic tensions',
+          'Unregulated gatherings'
+        ]
+      },
+      {
+        name: 'GITHURAI',
+        riskLevel: 'HIGH',
+        coords: [
+          [-1.165, 36.900], [-1.165, 36.935], [-1.195, 36.935], [-1.195, 36.900], [-1.165, 36.900]
+        ],
+        center: [-1.180, 36.9175],
+        factors: [
+          'Political intolerance',
+          'Gang activity',
+          'Motorbike-based mobilization',
+          'Transport hub violence',
+          'Youth radicalization'
+        ]
+      },
+      {
+        name: 'LANGATA (Southlands)',
+        riskLevel: 'MEDIUM',
+        coords: [
+          [-1.340, 36.730], [-1.340, 36.770], [-1.370, 36.770], [-1.370, 36.730], [-1.340, 36.730]
+        ],
+        center: [-1.355, 36.750],
+        factors: [
+          'Squad boys at transport hubs',
+          'Political gatherings',
+          'Informal transport conflicts',
+          'Youth mobilization',
+          'Unregulated rallies'
+        ]
+      },
+      {
+        name: 'DAGORETTI (Karibia)',
+        riskLevel: 'HIGH',
+        coords: [
+          [-1.295, 36.720], [-1.295, 36.750], [-1.320, 36.750], [-1.320, 36.720], [-1.295, 36.720]
+        ],
+        center: [-1.3075, 36.735],
+        factors: [
+          'Unregulated campaigns',
+          'Motorbike gangs',
+          'Political zoning',
+          'Youth militia',
+          'Transport hub violence'
+        ]
+      },
+      {
+        name: 'DAGORETTI (Wanye)',
+        riskLevel: 'HIGH',
+        coords: [
+          [-1.300, 36.745], [-1.300, 36.770], [-1.325, 36.770], [-1.325, 36.745], [-1.300, 36.745]
+        ],
+        center: [-1.3125, 36.7575],
+        factors: [
+          'Unregulated campaigns',
+          'Motorbike gangs',
+          'Political intolerance',
+          'Gang recruitment',
+          'Drug distribution'
+        ]
+      }
+    ];
+
+    // Create hotspot layer
+    const hotspotLayer = L.layerGroup().addTo(map);
+    const hotspotIndex = [];
+
+    hotspots.forEach(h => {
+      // Create polygon
+      const polygon = L.polygon(h.coords, {
+        color: h.riskLevel === 'HIGH' ? '#b71c1c' : '#e65100',
+        weight: 3,
+        opacity: 0.9,
+        fillColor: h.riskLevel === 'HIGH' ? '#d32f2f' : '#f57c00',
+        fillOpacity: 0.35,
+        className: 'hotspot-area'
+      });
+
+      // Create popup
+      const factorsList = h.factors.map(f => `<li>• ${f}</li>`).join('');
+      const popupContent = `
+        <div class="risk-popup">
+          <h3>⚠️ ${h.name}</h3>
+          <span class="risk-level ${h.riskLevel === 'HIGH' ? 'risk-high' : 'risk-medium'}">${h.riskLevel} RISK</span>
+          <div class="risk-factors">
+            <strong>Key Risk Factors:</strong>
+            <ul style="margin:4px 0;padding-left:16px">${factorsList}</ul>
+          </div>
+          <div style="margin-top:8px;font-size:11px;color:#666">
+            <strong>Recommendation:</strong> Avoid during political events, heightened security presence needed
+          </div>
+        </div>
+      `;
+      polygon.bindPopup(popupContent);
+
+      // Add label
+      const label = L.marker(h.center, {
+        icon: L.divIcon({
+          className: 'hotspot-label',
+          html: `⚠️ ${h.name}`,
+          iconSize: [120, 20]
+        })
+      });
+
+      polygon.addTo(hotspotLayer);
+      label.addTo(hotspotLayer);
+      
+      hotspotIndex.push({
+        polygon: polygon,
+        label: label,
+        data: h
+      });
+    });
+
+    // categories / layers
+    const layers = {
+      hospital: L.layerGroup().addTo(map),
+      police: L.layerGroup().addTo(map),
+      mall: L.layerGroup().addTo(map),
+      church: L.layerGroup().addTo(map),
+      mosque: L.layerGroup().addTo(map),
+      military: L.layerGroup().addTo(map),
+      hotel: L.layerGroup().addTo(map),
+      other: L.layerGroup().addTo(map)
+    };
+
+    const icons = {
+      hospital: label => L.divIcon({html:`<span title="${label}">🏥</span>`, className:'cat-icon', iconSize:[28,28]}),
+      police: label => L.divIcon({html:`<span title="${label}">👮</span>`, className:'cat-icon', iconSize:[28,28]}),
+      mall: label => L.divIcon({html:`<span title="${label}">🛍️</span>`, className:'cat-icon', iconSize:[28,28]}),
+      church: label => L.divIcon({html:`<span title="${label}">⛪</span>`, className:'cat-icon', iconSize:[28,28]}),
+      mosque: label => L.divIcon({html:`<span title="${label}">🕌</span>`, className:'cat-icon', iconSize:[28,28]}),
+      military: label => L.divIcon({html:`<span title="${label}">🪖</span>`, className:'cat-icon', iconSize:[28,28]}),
+      hotel: label => L.divIcon({html:`<span title="${label}">🏨</span>`, className:'cat-icon', iconSize:[28,28]}),
+      other: label => L.divIcon({html:`<span title="${label}">📌</span>`, className:'cat-icon', iconSize:[28,28]})
+    };
+
+    // --- SAFE HAVENS DATA ---
+    const places = [
+      // HOSPITALS
+      {category:'hospital', label:'Kenyatta National Hospital(KNH)', lat:-1.30054, lng:36.80695},
+      {category:'hospital', label:'The Nairobi Hospital', lat:-1.296115, lng:36.804718},
+      {category:'hospital', label:'Aga Khan University Hospital', lat:-1.262306, lng:36.823791},
+      {category:'hospital', label:"M.P. Shah Hospital", lat:-1.263268, lng:36.812076},
+      {category:'hospital', label:"Kenyatta University Teaching Hospital (KUTRRH)", lat:-1.175833, lng:36.915833},
+      {category:'hospital', label:"Mama Lucy Kibaki Hospital", lat:-1.27416, lng:36.89843},
+      {category:'hospital', label:"Mbagathi District Hospital", lat:-1.30793, lng:36.80317},
+      {category:'hospital', label:"Pumwani Maternity Hospital", lat:-1.28028, lng:36.84552},
+      {category:'hospital', label:"Mathari National Hospital", lat:-1.26097, lng:36.84912},
+      {category:'hospital', label:"The Mater Hospital", lat:-1.30672, lng:36.83427},
+      {category:'hospital', label:"The Karen Hospital", lat:-1.33687, lng:36.72589},
+      {category:'hospital', label:"Avenue Hospital", lat:-1.264508, lng:36.817897},
+      {category:'hospital', label:"Coptic Hospital", lat:-1.30096, lng:36.79893},
+      {category:'hospital', label:"Nairobi Women's Hospital", lat:-1.29, lng:36.80},
+      {category:'hospital', label:"Nairobi South Hospital", lat:-1.31359, lng:36.8283},
+      {category:'hospital', label:"St. Francis Hospital Kasarani", lat:-1.22523, lng:36.91407},
+      {category:'hospital', label:"Metropolitan Hospital", lat:-1.28791, lng:36.87493},
+      {category:'hospital', label:"Chiromo Lane Medical Centre", lat:-1.26917, lng:36.80981},
+
+      // POLICE STATIONS
+      {category:'police', label:'Nairobi Central Police Station', lat:-1.29090, lng:36.82260},
+      {category:'police', label:"Kilimani Police Station", lat:-1.29208, lng:36.78696},
+      {category:'police', label:"Industrial Area Police Station", lat:-1.305, lng:36.836},
+      {category:'police', label:"Muthaiga Police Station", lat:-1.24661, lng:36.82583},
+      {category:'police', label:"Muthangari Police Station", lat:-1.28286, lng:36.77259},
+      {category:'police', label:"Parklands Police Station", lat:-1.27, lng:36.81},
+      {category:'police', label:"Kasarani Police Station", lat:-1.21855, lng:36.90825},
+      {category:'police', label:"Pangani Police Station", lat:-1.267, lng:36.84},
+      {category:'police', label:"Embakasi Police Station", lat:-1.31, lng:36.90},
+      {category:'police', label:"Buru Buru Police Station", lat:-1.28717, lng:36.8906},
+      {category:'police', label:"Jogoo Road Police Station", lat:-1.294, lng:36.848},
+      {category:'police', label:"Langata Police Station", lat:-1.33, lng:36.78},
+      {category:'police', label:"Kileleshwa Police Station", lat:-1.29, lng:36.78},
+      {category:'police', label:"Karen Police Station", lat:-1.328, lng:36.711},
+      {category:'police', label:"Kamukunji Police Station", lat:-1.285, lng:36.835},
+      {category:'police', label:"Runda Police Station", lat:-1.22, lng:36.80},
+      {category:'police', label:"Dandora Police Station", lat:-1.25, lng:36.93},
+      {category:'police', label:"Kayole Police Station", lat:-1.25, lng:36.95},
+      {category:'police', label:"KICC Police Station", lat:-1.2877, lng:36.8227},
+      {category:'police', label:'Westlands Police Station', lat:-1.27100, lng:36.80350},
+
+      // MALLS (Safe gathering points)
+      {category:'mall', label:'Sarit Centre', lat:-1.25450, lng:36.79700},
+      {category:'mall', label:'Westgate Shopping Mall', lat:-1.28110, lng:36.78660},
+      {category:'mall', label:'The Junction Mall', lat:-1.25640, lng:36.79760},
+      {category:'mall', label:'Yaya Centre', lat:-1.29220, lng:36.78980},
+      {category:'mall', label:"Garden City Mall", lat:-1.25895, lng:36.87704},
+      {category:'mall', label:"Two Rivers Mall", lat:-1.21857, lng:36.82025},
+      {category:'mall', label:"Village Market", lat:-1.2333, lng:36.8146},
+      {category:'mall', label:"TRM (Thika Road Mall)", lat:-1.2291, lng:36.8878},
+      {category:'mall', label:"The Hub Karen", lat:-1.3323, lng:36.7214},
+
+      // CHURCHES
+      {category:'church', label:"All Saints' Cathedral", lat:-1.28320, lng:36.82210},
+      {category:'church', label:"Holy Family Basilica", lat:-1.287222, lng:36.819722},
+      {category:'church', label:"CITAM Valley Road", lat:-1.2965, lng:36.7930},
+      {category:'church', label:"Nairobi Chapel Westlands", lat:-1.2604, lng:36.7960},
+
+      // MOSQUES
+      {category:'mosque', label:"Jamia Mosque", lat:-1.28350, lng:36.82430},
+      {category:'mosque', label:"Parklands Mosque", lat:-1.267, lng:36.804},
+
+      // MILITARY BASES
+      {category:'military', label:"Langata Barracks", lat:-1.32750, lng:36.76200},
+      {category:'military', label:"Moi Air Base (Eastleigh)", lat:-1.277194, lng:36.86229},
+      {category:'military', label:"Kahawa Garrison", lat:-1.161, lng:36.953},
+      {category:'military', label:"Defence HQ (Waterworks)", lat:-1.2917, lng:36.7958},
+
+      // HOTELS
+      {category:'hotel', label:"Villa Rosa Kempinski", lat:-1.2795, lng:36.8095},
+      {category:'hotel', label:"Sarova Stanley", lat:-1.28350, lng:36.82120},
+      {category:'hotel', label:"Fairmont Norfolk", lat:-1.281, lng:36.817}
+    ];
+
+    // create markers
+    const markerIndex = [];
+    places.forEach(p => {
+      const m = L.marker([p.lat, p.lng], { icon: icons[p.category](p.label), title:p.label, draggable:false });
+      m.bindTooltip(p.label, {direction:'top'});
+      const popupHtml = `<div style="font-weight:700">${p.label}</div>
+        <div class="small">${p.category.charAt(0).toUpperCase()+p.category.slice(1)}</div>
+        <div class="popup-actions">
+          <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.lat + ',' + p.lng)}" target="_blank">Open in Google Maps</a>
+        </div>`;
+      m.bindPopup(popupHtml);
+      m.item = p;
+      layers[p.category].addLayer(m);
+      markerIndex.push({marker:m, item:p});
+    });
+
+    // layer control
+    const overlays = {
+      "⚠️ RISK HOTSPOTS": hotspotLayer,
+      "🟢 City Boundary": boundaryLayer,
+      "🏥 Hospitals": layers.hospital,
+      "👮 Police Stations": layers.police,
+      "🛍️ Malls/Safe Hubs": layers.mall,
+      "⛪ Churches": layers.church,
+      "🕌 Mosques": layers.mosque,
+      "🪖 Military Bases": layers.military,
+      "🏨 Hotels": layers.hotel
+    };
+    L.control.layers(null, overlays, {collapsed:false}).addTo(map);
+
+    // Enhanced legend
+    const legend = L.control({position:'bottomright'});
+    legend.onAdd = () => {
+      const div = L.DomUtil.create('div','legend');
+      div.innerHTML = `<strong style="font-size:14px">🗺️ Map Legend</strong>
+        <div style="margin-top:10px">
+          <div style="margin-bottom:8px"><strong style="color:#d32f2f">⚠️ RISK ZONES:</strong></div>
+          <div style="display:flex;gap:8px;align-items:center;margin:4px 0">
+            <div class="dot" style="background:#d32f2f;border:2px solid #b71c1c"></div> HIGH RISK
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;margin:4px 0 10px 0">
+            <div class="dot" style="background:#f57c00;border:2px solid #e65100"></div> MEDIUM RISK
+          </div>
+          
+          <div style="margin-bottom:6px"><strong style="color:#2e7d32">🛡️ SAFE HAVENS:</strong></div>
+          <div style="display:flex;gap:8px;align-items:center;margin:3px 0"><div class="dot" style="background:#c62828"></div> Hospitals</div>
+          <div style="display:flex;gap:8px;align-items:center;margin:3px 0"><div class="dot" style="background:#1e88e5"></div> Police Stations</div>
+          <div style="display:flex;gap:8px;align-items:center;margin:3px 0"><div class="dot" style="background:#6a1b9a"></div> Malls/Hubs</div>
+          <div style="display:flex;gap:8px;align-items:center;margin:3px 0"><div class="dot" style="background:#7cb342"></div> Churches</div>
+          <div style="display:flex;gap:8px;align-items:center;margin:3px 0"><div class="dot" style="background:#ffb300"></div> Mosques</div>
+          <div style="display:flex;gap:8px;align-items:center;margin:3px 0"><div class="dot" style="background:#8d6e63"></div> Military</div>
+          <div style="display:flex;gap:8px;align-items:center;margin:3px 0"><div class="dot" style="background:#546e7a"></div> Hotels</div>
+        </div>
+        <div style="margin-top:10px;padding-top:8px;border-top:1px solid #ddd;font-size:10px;color:#666">
+          Click on red zones for risk details
+        </div>`;
+      return div;
+    };
+    legend.addTo(map);
+
+    // fit all button
+    document.getElementById('fitBtn').addEventListener('click', () => {
+      map.fitBounds(boundaryLayer.getBounds().pad(0.1));
+    });
+
+    // export data
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const data = {
+        hotspots: hotspots,
+        safeHavens: places.map(p => ({
+          category: p.category,
+          name: p.label,
+          lat: p.lat,
+          lng: p.lng
+        }))
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); 
+      a.href = url; 
+      a.download = 'nairobi-security-map-data.json'; 
+      document.body.appendChild(a); 
+      a.click(); 
+      a.remove(); 
+      URL.revokeObjectURL(url);
+    });
+
+    // coords display
+    function updateCoordsDisplay(){ 
+      const c = map.getCenter(); 
+      document.getElementById('coords').textContent = c.lat.toFixed(6)+', '+c.lng.toFixed(6); 
+    }
+    map.on('moveend', updateCoordsDisplay); 
+    updateCoordsDisplay();
+
+    // ENHANCED SEARCH (includes hotspots)
+    const searchInput = document.getElementById('search');
+    const resultsEl = document.getElementById('results');
+
+    function showResults(items){
+      if(!items.length){ resultsEl.style.display='none'; resultsEl.innerHTML=''; return; }
+      resultsEl.style.display='block';
+      resultsEl.innerHTML = items.map((item, idx) => {
+        if(item.type === 'hotspot') {
+          return `<li data-idx="${idx}" data-type="hotspot" style="background:#ffebee">
+            <strong>⚠️ ${item.data.name}</strong> 
+            <span style="color:#d32f2f;font-weight:600">(${item.data.riskLevel} RISK ZONE)</span>
+          </li>`;
+        } else {
+          return `<li data-idx="${idx}" data-type="safehaven">
+            <strong>${item.item.label}</strong> 
+            <span style="color:#666">(${item.item.category})</span>
+          </li>`;
+        }
+      }).join('');
+      
+      Array.from(resultsEl.children).forEach(li => {
+        li.onclick = () => {
+          const idx = +li.dataset.idx;
+          const type = li.dataset.type;
+          
+          if(type === 'hotspot') {
+            const item = items[idx];
+            map.setView(item.data.center, 15);
+            item.polygon.openPopup();
+          } else {
+            const item = items[idx];
+            map.setView([item.item.lat, item.item.lng], 17);
+            item.marker.openPopup();
+          }
+          resultsEl.style.display='none';
+        };
+      });
+    }
+
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if(!q) return showResults([]);
+      
+      // Search safe havens
+      const safeHavenMatches = markerIndex.filter(mi => {
+        return mi.item.label.toLowerCase().includes(q) || mi.item.category.toLowerCase().includes(q);
+      });
+      
+      // Search hotspots
+      const hotspotMatches = hotspotIndex.filter(hi => {
+        return hi.data.name.toLowerCase().includes(q) || 
+               hi.data.factors.some(f => f.toLowerCase().includes(q));
+      }).map(hi => ({type: 'hotspot', polygon: hi.polygon, data: hi.data}));
+      
+      const combined = [...hotspotMatches, ...safeHavenMatches].slice(0, 50);
+      showResults(combined);
+    });
+
+    document.addEventListener('click', (ev) => {
+      if(!ev.target.closest('.searchWrap')) resultsEl.style.display='none';
+    });
+
+  </script>
+</body>
+</html>

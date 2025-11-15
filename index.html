@@ -70,6 +70,33 @@
     // OSM tiles
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap contributors' }).addTo(map);
 
+    // NAIROBI CITY BOUNDARY - Visible Green Border
+    // Approximate boundary polygon for Nairobi City County
+    const nairobiBoundary = [
+      [-1.163, 36.650], // Northwest
+      [-1.140, 36.750], // North
+      [-1.150, 36.950], // Northeast
+      [-1.200, 37.100], // Far Northeast
+      [-1.400, 37.100], // East
+      [-1.470, 36.950], // Southeast
+      [-1.444, 36.850], // South
+      [-1.420, 36.700], // Southwest
+      [-1.380, 36.650], // West
+      [-1.300, 36.630], // West-central
+      [-1.163, 36.650]  // Close polygon
+    ];
+
+    const boundaryLayer = L.polygon(nairobiBoundary, {
+      color: '#00ff00',        // Bright green
+      weight: 3,               // Border thickness
+      opacity: 0.8,            // Border opacity
+      fillColor: '#00ff00',    // Fill color
+      fillOpacity: 0.05,       // Very light fill
+      dashArray: '10, 5'       // Dashed line pattern
+    }).addTo(map);
+
+    boundaryLayer.bindPopup('<strong>Nairobi City County Boundary</strong><br><span style="font-size:12px">Approximate administrative border</span>');
+
     // categories / layers
     const layers = {
       hospital: L.layerGroup().addTo(map),
@@ -94,52 +121,197 @@
     };
 
     // --- PRELOADED DATA (major safe havens, curated) ---
-    // Each object: {category, label, lat, lng, source}
-    // NOTE: coordinates are taken from publicly-available sources (OSM / official sites / map indices).
     const places = [
       // HOSPITALS
-      {category:'hospital', label:'Kenyatta National Hospital', lat:-1.30054, lng:36.80695, source:'knh.or.ke'},
+      {category:'hospital', label:'Kenyatta National Hospital(KNH)', lat:-1.30054, lng:36.80695, source:'knh.or.ke'},
       {category:'hospital', label:'The Nairobi Hospital', lat:-1.296115, lng:36.804718, source:'wikipedia'},
       {category:'hospital', label:'Aga Khan University Hospital', lat:-1.262306, lng:36.823791, source:'aku.edu'},
       {category:'hospital', label:"M.P. Shah Hospital", lat:-1.263268, lng:36.812076, source:'wikipedia'},
       {category:'hospital', label:"Gertrude's Children's Hospital (clinic network)", lat:-1.300, lng:36.820, source:'gerties.org'},
+      {category:'hospital', label:"Kenyatta University Teaching, Referral and Research Hospital (KUTRRH)", lat:-1.175833, lng:36.915833, source:'wikipedia.org, kutrrh.go.ke'},
+      {category:'hospital', label:"Mama Lucy Kibaki District Hospital", lat:-1.27416, lng:36.89843, source:'afro.co.ke'},
+      {category:'hospital', label:"Mbagathi District Hospital", lat:-1.30793, lng:36.80317, source:'afro.co.ke'},
+      {category:'hospital', label:"Pumwani Maternity Hospital", lat:-1.28028, lng:36.84552, source:'user knowledge'},
+      {category:'hospital', label:"National Spinal Injury Referral Hospital", lat:-1.28567, lng:36.79339, source:'user knowledge'},
+      {category:'hospital', label:"Mathari National Teaching and Referral Hospital", lat:-1.26097, lng:36.84912, source:'user knowledge'},
+      {category:'hospital', label:"The Nairobi Hospital", lat:-1.296139, lng:36.803995, source:'user knowledge'},
+      {category:'hospital', label:"The Mater Hospital (Mater Misericordiae Hospital)", lat:-1.30672, lng:36.83427, source:'user knowledge'},
+      {category:'hospital', label:"Gertrude's Children's Hospital", lat:-1.26, lng:36.83, source:'user knowledge'},
+      {category:'hospital', label:"The Karen Hospital", lat:-1.33687, lng:36.72589, source:'user knowledge'},
+      {category:'hospital', label:"Avenue Hospital", lat:-1.264508, lng:36.817897, source:'user knowledge'},
+      {category:'hospital', label:"Coptic Hospital", lat:-1.30096, lng:36.79893, source:'user knowledge'},
+      {category:'hospital', label:"Nairobi Women's Hospital (Hurlingham)", lat:-1.29, lng:36.80, source:'user knowledge'},
+      {category:'hospital', label:"Guru Nanak Ramgarhia Sikh Hospital", lat:-1.27, lng:36.83, source:'user knowledge'},
+      {category:'hospital', label:"Nairobi South Hospital", lat:-1.31359, lng:36.8283, source:'user knowledge'},
+      {category:'hospital', label:"The Nairobi West Hospital", lat:-1.30684, lng:36.82576, source:'AfroData'},
+      {category:'hospital', label:"St. Francis Community Hospital Kasarani", lat:-1.22523, lng:36.91407, source:'KMHFR'},
+      {category:'hospital', label:"Komarock Modern Healthcare (Komarock)", lat:-1.278938, lng:36.940733, source:'Google Maps'},
+      {category:'hospital', label:"Komarock Modern Healthcare (Utawala)", lat:-1.270414, lng:36.980482, source:'user knowledge'},
+      {category:'hospital', label:"Komarock Modern Healthcare (Eastleigh)", lat:-1.273767, lng:36.840798, source:'Facebook'},
+      {category:'hospital', label:"AAR Hospital Kiambu Road", lat:-1.24, lng:36.84, source:'user knowledge'},
+      {category:'hospital', label:"Ladnan Hospital", lat:-1.26986, lng:36.84082, source:'KMHFR'},
+      {category:'hospital', label:"Metropolitan Hospital Nairobi", lat:-1.28791, lng:36.87493, source:'KMHFR'},
+      {category:'hospital', label:"St. Mary's Mission Hospital (Lang'ata)", lat:-1.32193, lng:36.77411, source:'AfroData'},
+      {category:'hospital', label:"Meridian Equator Hospital", lat:-1.30801, lng:36.82421, source:'KMHFR'},
+      {category:'hospital', label:"Bristol Park Hospital Tasia Embakasi", lat:-1.319011, lng:36.899199, source:'KMHFR'},
+      {category:'hospital', label:"Mariakani Cottage Hospital South B", lat:-1.306915, lng:36.837332, source:'Google Maps'},
+      {category:'hospital', label:"St Scholastica Uzima Hospital Nairobi", lat:-1.25, lng:36.86, source:'user knowledge'},
+      {category:'hospital', label:"Chiromo Lane Medical Centre", lat:-1.26917, lng:36.80981, source:'AfroData'},
+      {category:'hospital', label:"LifeCare Hospitals Nairobi (Mlolongo)", lat:-1.4, lng:36.94, source:'user knowledge'},
 
       // POLICE
       {category:'police', label:'Nairobi Central Police Station', lat:-1.29090, lng:36.82260, source:'kenyatimes'},
+      {category:'police', label:"Kilimani Police Station", lat:-1.29208, lng:36.78696, source:'COVAW'},
+      {category:'police', label:"Industrial Area Police Station", lat:-1.305, lng:36.836, source:'COVAW'},
+      {category:'police', label:"Muthaiga Police Station", lat:-1.24661, lng:36.82583, source:'Google Maps'},
+      {category:'police', label:"Muthangari Police Station", lat:-1.28286, lng:36.77259, source:'Google Maps'},
+      {category:'police', label:"Parklands Police Station", lat:-1.27, lng:36.81, source:'distancesfrom.com'},
+      {category:'police', label:"Kasarani Police Station", lat:-1.21855, lng:36.90825, source:'COVAW'},
+      {category:'police', label:"Pangani Police Station", lat:-1.267, lng:36.84, source:'COVAW'},
+      {category:'police', label:"Embakasi Police Station", lat:-1.31, lng:36.90, source:'COVAW'},
+      {category:'police', label:"Buru Buru Police Station", lat:-1.28717, lng:36.8906, source:'COVAW'},
+      {category:'police', label:"Jogoo Road Police Station", lat:-1.294, lng:36.848, source:'COVAW'},
+      {category:'police', label:"Shauri Moyo Police Station", lat:-1.287, lng:36.85, source:'COVAW'},
+      {category:'police', label:"Langata Police Station (Post)", lat:-1.33, lng:36.78, source:'COVAW'},
+      {category:'police', label:"Kileleshwa Police Station", lat:-1.29, lng:36.78, source:'COVAW'},
+      {category:'police', label:"Karen Police Station", lat:-1.328, lng:36.711, source:'COVAW'},
+      {category:'police', label:"Hardy Police Post", lat:-1.33, lng:36.75, source:'COVAW'},
+      {category:'police', label:"Kamukunji Police Station", lat:-1.285, lng:36.835, source:'COVAW'},
+      {category:'police', label:"Ruaraka Police Post", lat:-1.23, lng:36.89, source:'COVAW'},
+      {category:'police', label:"Runda Police Station", lat:-1.22, lng:36.80, source:'COVAW'},
+      {category:'police', label:"Dandora Police Station", lat:-1.25, lng:36.93, source:'COVAW'},
+      {category:'police', label:"Kayole Police Station", lat:-1.25, lng:36.95, source:'COVAW'},
+      {category:'police', label:"Capital Hill Police Post", lat:-1.288, lng:36.81, source:'nation.africa'},
+      {category:'police', label:"KICC Police Station", lat:-1.2877, lng:36.8227, source:'user knowledge'},
+      {category:'police', label:"Parliament Police Station", lat:-1.288, lng:36.817, source:'user knowledge'},
       {category:'police', label:'Westlands Police Station', lat:-1.27100, lng:36.80350, source:'localindex'},
-      {category:'police', label:'Kasarani Police Station', lat:-1.21790, lng:36.902, source:'localindex'},
 
       // MALLS
       {category:'mall', label:'Sarit Centre', lat:-1.25450, lng:36.79700, source:'localmaps'},
       {category:'mall', label:'Westgate Shopping Mall', lat:-1.28110, lng:36.78660, source:'localmaps'},
       {category:'mall', label:'The Junction Mall', lat:-1.25640, lng:36.79760, source:'localmaps'},
       {category:'mall', label:'Yaya Centre', lat:-1.29220, lng:36.78980, source:'localmaps'},
+      {category:'mall', label:"Garden City Mall", lat:-1.25895, lng:36.87704, source:'Google Maps'},
+      {category:'mall', label:"Two Rivers Mall", lat:-1.21857, lng:36.82025, source:'Google Maps'},
+      {category:'mall', label:"Village Market", lat:-1.2333, lng:36.8146, source:'Google Maps'},
+      {category:'mall', label:"Galleria Shopping Mall", lat:-1.3503, lng:36.7865, source:'Google Maps'},
+      {category:'mall', label:"Capital Centre", lat:-1.306, lng:36.837, source:'Google Maps'},
+      {category:'mall', label:"TRM (Thika Road Mall)", lat:-1.2291, lng:36.8878, source:'Google Maps'},
+      {category:'mall', label:"Gateway Mall (Syokimau/Airport)", lat:-1.3283, lng:36.9387, source:'Google Maps'},
+      {category:'mall', label:"Karen Hub Mall", lat:-1.3323, lng:36.7214, source:'Google Maps'},
+      {category:'mall', label:"Prestige Plaza", lat:-1.2988, lng:36.7995, source:'Google Maps'},
+      {category:'mall', label:"Uchumi Hyper Ngong Road", lat:-1.307, lng:36.77, source:'user knowledge'},
+      {category:'mall', label:"Lavington Mall", lat:-1.288, lng:36.769, source:'Google Maps'},
+      {category:'mall', label:"Mountain View Mall", lat:-1.268, lng:36.746, source:'user knowledge'},
+      {category:'mall', label:"Greenspan Mall Donholm", lat:-1.2829, lng:36.897, source:'Google Maps'},
 
       // CHURCHES
-      {category:'church', label:'All Saints Cathedral (CBD)', lat:-1.28320, lng:36.82210, source:'localmaps'},
-      {category:'church', label:'Nairobi Chapel Westlands', lat:-1.27120, lng:36.79990, source:'churchsite'},
-      {category:'church', label:'PCEA ACK St. Andrew', lat:-1.29500, lng:36.81700, source:'churchsite'},
+      {"category": "church", "label": "All Saints' Cathedral Nairobi (Anglican)", "lat": -1.28320, "lng": 36.82210, "source": "search"},
+  {"category": "church", "label": "Cathedral Basilica of the Holy Family (Catholic)", "lat": -1.287222, "lng": 36.819722, "source": "search"},
+  {"category": "church", "label": "CITAM Valley Road (Pentecostal)", "lat": -1.2965, "lng": 36.7930, "source": "search"},
+  {"category": "church", "label": "Nairobi Baptist Church - Ngong Road", "lat": -1.2995, "lng": 36.7905, "source": "search"},
+  {"category": "church", "label": "Jubilee Christian Church (JCC) Parklands", "lat": -1.2676, "lng": 36.8078, "source": "search"},
+  {"category": "church", "label": "ACK St. Augustine Madaraka (Anglican)", "lat": -1.3061, "lng": 36.8239, "source": "search"},
+  {"category": "church", "label": "Parklands Baptist Church", "lat": -1.2644, "lng": 36.8021, "source": "search"},
+  {"category": "church", "label": "St. Francis Xavier's Catholic Church", "lat": -1.2721, "lng": 36.8115, "source": "search"},
+  {"category": "church", "label": "Nairobi Central Seventh Day Adventist (SDA) Church", "lat": -1.2842, "lng": 36.8174, "source": "search"},
+  {"category": "church", "label": "PCEA St. Andrew's Church (Presbyterian)", "lat": -1.281, "lng": 36.805, "source": "search"},
+  {"category": "church", "label": "International Christian Centre (ICC) Nairobi", "lat": -1.3204, "lng": 36.8456, "source": "search"},
+  {"category": "church", "label": "Nairobi Chapel Ngong Road", "lat": -1.3045, "lng": 36.7865, "source": "search"},
+  {"category": "church", "label": "Our Lady of Consolata Catholic Church (Westlands)", "lat": -1.2625, "lng": 36.792, "source": "search"},
+  {"category": "church", "label": "ACK St. Marks Church Westlands (Anglican)", "lat": -1.2654, "lng": 36.8020, "source": "search"},
+  {"category": "church", "label": "Deliverance Church Donholm", "lat": -1.2917, "lng": 36.8926, "source": "search"},
+  {"category": "church", "label": "CITAM Karen", "lat": -1.3225, "lng": 36.7088, "source": "search"},
+  {"category": "church", "label": "Holy Trinity Catholic Church Kileleshwa", "lat": -1.2825, "lng": 36.7909, "source": "search"},
+  {"category": "church", "label": "St. Peter Claver's Parish (Catholic)", "lat": -1.2815, "lng": 36.8288, "source": "search"},
+  {"category": "church", "label": "Our Lady Queen of Peace Parish (Catholic)", "lat": -1.3060, "lng": 36.8375, "source": "search"},
+  {"category": "church", "label": "St. Jude Parish Donholm (Catholic)", "lat": -1.2917, "lng": 36.8926, "source": "search"},
+  {"category": "church", "label": "St. Teresa's Parish Eastleigh (Catholic)", "lat": -1.2721, "lng": 36.8524, "source": "search"},
+  {"category": "church", "label": "Nairobi Chapel Westlands", "lat": -1.2604, "lng": 36.7960, "source": "search"},
+  {"category": "church", "label": "CITAM Clay City", "lat": -1.2227, "lng": 36.8837, "source": "search"},
+  {"category": "church", "label": "St. Paul's Chapel (University of Nairobi)", "lat": -1.2827, "lng": 36.8115, "source": "search"},
+  {"category": "church", "label": "PCEA Evergreen Church (Presbyterian)", "lat": -1.3090, "lng": 36.7794, "source": "search"},
+  {"category": "church", "label": "Calvary Church Nairobi", "lat": -1.2862, "lng": 36.8155, "source": "search"},
+  {"category": "church", "label": "Nairobi Pentecostal Church (NPC) Valley Road", "lat": -1.2952, "lng": 36.7924, "source": "search"},
+  {"category": "church", "label": "Holy Family Parish Komarock (Catholic)", "lat": -1.2588, "lng": 36.9450, "source": "search"},
+  {"category": "church", "label": "Lavington United Church", "lat": -1.2847, "lng": 36.7686, "source": "search"},
+  {"category": "church", "label": "ACK Emmanuel Church Westlands (Anglican)", "lat": -1.2635, "lng": 36.7977, "source": "search"},
+  {"category": "church", "label": "St. Joseph's Catholic Church Landhies", "lat": -1.2858, "lng": 36.8368, "source": "search"},
+  {"category": "church", "label": "Christ the King Catholic Church Embakasi", "lat": -1.3045, "lng": 36.8995, "source": "search"},
+  {"category": "church", "label": "Nairobi Chapel Riverside", "lat": -1.2730, "lng": 36.7990, "source": "search"},
+  {"category": "church", "label": "Mavuno Church Hill City", "lat": -1.2934, "lng": 36.8184, "source": "search"},
+  {"category": "church", "label": "ACK St. James Buruburu (Anglican)", "lat": -1.2818, "lng": 36.8778, "source": "search"},
+  {"category": "church", "label": "PCEA Kinoo Church (Presbyterian)", "lat": -1.2405, "lng": 36.6890, "source": "search"},
+  {"category": "church", "label": "Nairobi Gospel Assembly", "lat": -1.2743, "lng": 36.8242, "source": "search"},
+  {"category": "church", "label": "ACK St. Christopher's Church (Anglican)", "lat": -1.2951, "lng": 36.8201, "source": "search"},
+  {"category": "church", "label": "Kingdom Hall of Jehovah's Witnesses Kilimani", "lat": -1.2967, "lng": 36.7999, "source": "search"},
 
       // MOSQUES
-      {category:'mosque', label:'Jamia Mosque (CBD)', lat:-1.28350, lng:36.82430, source:'localmaps'},
-      {category:'mosque', label:'Aga Khan Mosque', lat:-1.28600, lng:36.81300, source:'localmaps'},
+      {"category": "mosque", "label": "Jamia Mosque (CBD)", "lat": -1.28350, "lng": 36.82430, "source": "search"},
+  {"category": "mosque", "label": "Masjid Aqsa", "lat": -1.277, "lng": 36.858, "source": "search"},
+  {"category": "mosque", "label": "Parklands Mosque", "lat": -1.267, "lng": 36.804, "source": "search"},
+  {"category": "mosque", "label": "Masjid Pumwani", "lat": -1.276, "lng": 36.843, "source": "search"},
+  {"category": "mosque", "label": "Nairobi Muslim Academy Mosque", "lat": -1.275, "lng": 36.824, "source": "search"},
+  {"category": "mosque", "label": "Masjid Noor (Eastleigh)", "lat": -1.275, "lng": 36.852, "source": "search"},
+  {"category": "mosque", "label": "Masjid Al-Haramain South C", "lat": -1.309, "lng": 36.827, "source": "search"},
+  {"category": "mosque", "label": "Masjid Noor Kilimani", "lat": -1.2968, "lng": 36.7997, "source": "search"},
+  {"category": "mosque", "label": "Madina Mosque", "lat": -1.2862, "lng": 36.8155, "source": "search"},
+  {"category": "mosque", "label": "Masjid Fatma", "lat": -1.2605, "lng": 36.8015, "source": "search"},
 
       // MILITARY / BARRACKS
-      {category:'military', label:'Langata Barracks', lat:-1.32750, lng:36.76200, source:'localindex'},
-      {category:'military', label:'Kasarani Garrison (sample)', lat:-1.21800, lng:36.90000, source:'localindex'},
+{"category": "military", "label": "Langata Barracks (Kenya Army)", "lat": -1.32750, "lng": 36.76200, "source": "search"},
+  {"category": "military", "label": "Moi Air Base (Eastleigh, KAF HQ)", "lat": -1.277194, "lng": 36.86229, "source": "search"},
+  {"category": "military", "label": "Kahawa Garrison Camp (Kenya Army)", "lat": -1.161, "lng": 36.953, "source": "search"},
+  {"category": "military", "label": "Defence Headquarters (Waterworks Camp)", "lat": -1.2917, "lng": 36.7958, "source": "search"},
+  {"category": "military", "label": "Embakasi Garrison / Joint Helicopter Command", "lat": -1.3195, "lng": 36.9015, "source": "search"},
+  {"category": "military", "label": "Kenya Army Ammunition Depot Gatharaini", "lat": -1.144, "lng": 36.994, "source": "search"},
+  {"category": "military", "label": "Kabete Barracks", "lat": -1.2721, "lng": 36.7663, "source": "search"},
+  {"category": "military", "label": "National Youth Service Camp Ruaraka", "lat": -1.248, "lng": 36.868, "source": "search"},
+  {"category": "military", "label": "National Youth Service Camp Machakos Road", "lat": -1.297, "lng": 36.837, "source": "search"},
 
       // HOTELS
-      {category:'hotel', label:'Sankara Nairobi', lat:-1.27670, lng:36.81540, source:'hotel'},
-      {category:'hotel', label:'Villa Rosa Kempinski', lat:-1.2795, lng:36.8095, source:'hotel'},
-      {category:'hotel', label:'Sarova Stanley', lat:-1.28350, lng:36.82120, source:'hotel'},
-      {category:'hotel', label:'InterContinental Nairobi (Upper Hill example)', lat:-1.29500, lng:36.81300, source:'hotel'}
+     {"category": "hotel", "label": "Sankara Nairobi", "lat": -1.27670, "lng": 36.81540, "source": "search"},
+  {"category": "hotel", "label": "Villa Rosa Kempinski", "lat": -1.2795, "lng": 36.8095, "source": "search"},
+  {"category": "hotel", "label": "Sarova Stanley", "lat": -1.28350, "lng": 36.82120, "source": "search"},
+  {"category": "hotel", "label": "InterContinental Nairobi (Upper Hill)", "lat": -1.29500, "lng": 36.81300, "source": "search"},
+  {"category": "hotel", "label": "Fairmont Norfolk Hotel (CBD)", "lat": -1.281, "lng": 36.817, "source": "search"},
+  {"category": "hotel", "label": "Hemingways Nairobi (Karen)", "lat": -1.332, "lng": 36.711, "source": "search"},
+  {"category": "hotel", "label": "Giraffe Manor (Karen)", "lat": -1.338, "lng": 36.721, "source": "search"},
+  {"category": "hotel", "label": "Radisson Blu Hotel, Nairobi Upper Hill", "lat": -1.300, "lng": 36.818, "source": "search"},
+  {"category": "hotel", "label": "Movenpick Hotel & Residences Nairobi (Westlands)", "lat": -1.270, "lng": 36.805, "source": "search"},
+  {"category": "hotel", "label": "Crowne Plaza Nairobi Airport", "lat": -1.328, "lng": 36.938, "source": "search"},
+  {"category": "hotel", "label": "Four Points by Sheraton Nairobi Airport", "lat": -1.327, "lng": 36.942, "source": "search"},
+  {"category": "hotel", "label": "The Boma Hotel Nairobi (South C)", "lat": -1.312, "lng": 36.824, "source": "search"},
+  {"category": "hotel", "label": "Eka Hotel Nairobi (Mombasa Rd)", "lat": -1.320, "lng": 36.851, "source": "search"},
+  {"category": "hotel", "label": "Hilton Garden Inn Nairobi Airport", "lat": -1.327, "lng": 36.939, "source": "search"},
+  {"category": "hotel", "label": "Nairobi Serena Hotel (CBD)", "lat": -1.289, "lng": 36.814, "source": "search"},
+  {"category": "hotel", "label": "PrideInn Azure Hotel Nairobi (Westlands)", "lat": -1.266, "lng": 36.803, "source": "search"},
+  {"category": "hotel", "label": "Best Western Plus Meridian Hotel (CBD)", "lat": -1.282, "lng": 36.822, "source": "search"},
+  {"category": "hotel", "label": "Ibis Styles Nairobi Westlands", "lat": -1.273, "lng": 36.808, "source": "search"},
+  {"category": "hotel", "label": "Sarova Panafric (Upper Hill)", "lat": -1.295, "lng": 36.812, "source": "search"},
+  {"category": "hotel", "label": "The Panari Hotel (Mombasa Rd)", "lat": -1.3195, "lng": 36.8623, "source": "search"},
+  {"category": "hotel", "label": "Tribe Hotel (Gigiri)", "lat": -1.229, "lng": 36.805, "source": "search"},
+  {"category": "hotel", "label": "Trademark Suites At Enaki Town (Gigiri)", "lat": -1.223, "lng": 36.802, "source": "search"},
+  {"category": "hotel", "label": "The Heron By Sarovar Portico (Kilimani)", "lat": -1.294, "lng": 36.806, "source": "search"},
+  {"category": "hotel", "label": "Park Inn by Radisson, Nairobi Westlands", "lat": -1.266, "lng": 36.807, "source": "search"},
+  {"category": "hotel", "label": "Golden Tulip Westlands Nairobi", "lat": -1.269, "lng": 36.807, "source": "search"},
+  {"category": "hotel", "label": "Ole Sereni Hotel (Mombasa Rd)", "lat": -1.319, "lng": 36.852, "source": "search"},
+  {"category": "hotel", "label": "The Fairview Hotel (Upper Hill)", "lat": -1.299, "lng": 36.808, "source": "search"},
+  {"category": "hotel", "label": "DoubleTree by Hilton Nairobi Hurlingham", "lat": -1.295, "lng": 36.790, "source": "search"},
+  {"category": "hotel", "label": "The Social House Nairobi (Lavington)", "lat": -1.286, "lng": 36.786, "source": "search"},
+  {"category": "hotel", "label": "Westgate Hotel Nairobi (Westlands)", "lat": -1.263, "lng": 36.797, "source": "search"},
+  {"category": "hotel", "label": "Palacina The Residence & The Suites (Kilimani)", "lat": -1.282, "lng": 36.799, "source": "search"},
+  {"category": "hotel", "label": "Windsor Golf Hotel & Country Club (Muthaiga)", "lat": -1.224, "lng": 36.843, "source": "search"},
+  {"category": "hotel", "label": "Karen Blixen Coffee Garden & Cottages", "lat": -1.332, "lng": 36.702, "source": "search"},
+  {"category": "hotel", "label": "Hob House", "lat": -1.269, "lng": 36.792, "source": "search"},
+  {"category": "hotel", "label": "The Bedelle (Karen)", "lat": -1.328, "lng": 36.713, "source": "search"},
+  {"category": "hotel", "label": "House of Waine (Karen)", "lat": -1.340, "lng": 36.705, "source": "search"}
     ];
 
     // create markers and index for search
-    const markerIndex = []; // {marker, item}
+    const markerIndex = [];
     places.forEach(p => {
       const m = L.marker([p.lat, p.lng], { icon: icons[p.category](p.label), title:p.label, draggable:true });
-      // tooltip + popup
       m.bindTooltip(p.label, {direction:'top'});
       const popupHtml = `<div style="font-weight:700">${p.label}</div>
         <div class="small">${p.category.charAt(0).toUpperCase()+p.category.slice(1)}</div>
@@ -152,7 +324,6 @@
       m.item = p;
       layers[p.category].addLayer(m);
       markerIndex.push({marker:m, item:p});
-      // allow right-click removal
       m.on('contextmenu', () => {
         if (confirm('Delete this marker?')) layers[p.category].removeLayer(m);
       });
@@ -160,6 +331,7 @@
 
     // layer control
     const overlays = {
+      "City Boundary": boundaryLayer,
       "Hospitals": layers.hospital,
       "Police Stations": layers.police,
       "Malls / Hubs": layers.mall,
@@ -179,6 +351,7 @@
       div.style.padding='8px 10px'; div.style.border='1px solid #ddd';
       div.innerHTML = `<strong>Legend</strong>
         <div style="margin-top:8px">
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><div class="dot" style="background:#00ff00;border:2px dashed #00ff00"></div> City Boundary</div>
           <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#c62828"></div> Hospitals</div>
           <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#1e88e5"></div> Police</div>
           <div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:#6a1b9a"></div> Malls</div>
@@ -218,7 +391,7 @@
     function updateCoordsDisplay(){ const c = map.getCenter(); document.getElementById('coords').textContent = c.lat.toFixed(6)+', '+c.lng.toFixed(6); }
     map.on('moveend', updateCoordsDisplay); updateCoordsDisplay();
 
-    // SEARCH: simple client-side search over markerIndex
+    // SEARCH
     const searchInput = document.getElementById('search');
     const resultsEl = document.getElementById('results');
 
@@ -226,7 +399,6 @@
       if(!items.length){ resultsEl.style.display='none'; resultsEl.innerHTML=''; return; }
       resultsEl.style.display='block';
       resultsEl.innerHTML = items.map((mi, idx) => `<li data-idx="${idx}"><strong>${mi.item.label}</strong> <span style="color:#666">(${mi.item.category})</span></li>`).join('');
-      // attach click handlers
       Array.from(resultsEl.children).forEach(li => {
         li.onclick = () => {
           const mi = items[+li.dataset.idx];
@@ -240,14 +412,12 @@
     searchInput.addEventListener('input', (e) => {
       const q = e.target.value.trim().toLowerCase();
       if(!q) return showResults([]);
-      // find matches by label or category
       const matches = markerIndex.filter(mi => {
         return mi.item.label.toLowerCase().includes(q) || mi.item.category.toLowerCase().includes(q);
-      }).slice(0,50); // cap results
+      }).slice(0,50);
       showResults(matches);
     });
 
-    // close results when clicking outside
     document.addEventListener('click', (ev) => {
       if(!ev.target.closest('.searchWrap')) resultsEl.style.display='none';
     });
